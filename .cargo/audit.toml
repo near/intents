@@ -9,4 +9,10 @@ ignore = [
   # never linked into the contract wasm.
   # BLOCKED: near-vm-runner 0.38.0 (latest) requires p256 ^0.13.
   "RUSTSEC-2026-0387",
+
+  # curve25519-dalek 4.1.3: the copy nearcore pulls in; our own is 5.1.0 (patched).
+  # Its AVX-512 backend returns wrong results in scalar multiplication, but that
+  # backend only builds with a nightly compiler + AVX-512 IFMA; we pin stable.
+  # Remove on NEAR bump.
+  "RUSTSEC-2026-0620",
 ]
