@@ -1,0 +1,67 @@
+lints.workspace = true
+
+[package]
+name = "defuse-wallet-ml-dsa-65"
+edition.workspace = true
+version = "0.1.0"
+rust-version.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+defuse-crypto = { workspace = true, features = ["borsh", "fmt", "ml-dsa"] }
+defuse-wallet = { workspace = true, features = ["borsh", "digest"] }
+
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+serde_with = { workspace = true, features = ["base64"] }
+
+defuse-wallet-sdk = { workspace = true, default-features = false, optional = true }
+derive_more = { workspace = true, features = ["as_ref", "from"], optional = true }
+near-sdk = { workspace = true, optional = true }
+
+[features]
+abi = ["defuse-crypto/abi", "defuse-wallet/abi", "near-sdk?/abi"]
+
+signer = ["defuse-crypto/signing", "dep:defuse-wallet-sdk", "dep:derive_more"]
+
+contract = [
+  "defuse-crypto/borsh",
+  "defuse-wallet/near-contract",
+  "dep:near-sdk",
+]
+
+[dev-dependencies]
+defuse-wallet-ml-dsa-65 = { path = ".", features = ["abi", "signer", "contract"] }
+
+defuse-wallet-sdk = { workspace = true, features = ["near-kit"] }
+hex-literal.workspace = true
+near-kit = { workspace = true, features = ["contracts", "rpc"] }
+near-kit-sandbox.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+tokio-test.workspace = true
+
+near-sdk = { workspace = true, features = ["unit-testing"] }
+
+[package.metadata.near.reproducible_build]
+image = "sourcescan/cargo-near:0.22.0-rust-1.97.1"
+image_digest = "sha256:7467038bdddc86484b73b416eeadce926ff59013e128e53dec5a19e1cb4b2234"
+passed_env = []
+container_build_command = [
+  "cargo",
+  "near",
+  "build",
+  "non-reproducible-wasm",
+  "--locked",
+  "--no-default-features",
+  "--features=contract",
+  "--abi-features=abi,contract",
+]
+
+[package.metadata.cargo-machete]
+# needed for `wallet!` macro, since `#[near(...)]` doesn't support re-exports
+ignored = ["near-sdk"]
