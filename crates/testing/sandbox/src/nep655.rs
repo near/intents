@@ -6,9 +6,9 @@ use near_kit::{
 
 use std::collections::{BTreeMap, BTreeSet};
 
-pub trait DeployDeterministicAccountExt {
+pub trait DeployUniversalAccountExt {
     /// Deploy a new global contract instance via `StateInit`.
-    async fn deploy_deterministic_account(
+    async fn deploy_universal_account(
         &self,
         global_contract_id: GlobalContractId,
         state: impl Into<BTreeMap<Vec<u8>, Vec<u8>>>,
@@ -16,8 +16,8 @@ pub trait DeployDeterministicAccountExt {
     ) -> Result<AccountId>;
 }
 
-impl DeployDeterministicAccountExt for SigningNear {
-    async fn deploy_deterministic_account(
+impl DeployUniversalAccountExt for SigningNear {
+    async fn deploy_universal_account(
         &self,
         global_contract_id: GlobalContractId,
         state: impl Into<BTreeMap<Vec<u8>, Vec<u8>>>,
@@ -29,7 +29,9 @@ impl DeployDeterministicAccountExt for SigningNear {
             access_keys: BTreeSet::new(),
         })
         .to_raw();
-        let account_id = si.try_derive_account_id();
+
+        // TODO: use `derive_account_id_unchecked()`
+        let account_id = si.try_derive_account_id().unwrap();
 
         self.transaction(&account_id)
             .add_action(Action::universal_state_init(si, deposit))

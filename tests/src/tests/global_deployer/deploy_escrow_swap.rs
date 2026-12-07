@@ -11,7 +11,7 @@ use defuse_sandbox::{
         mt_receiver::MtReceiverStub,
     },
     kit::AccountId,
-    nep655::DeployDeterministicAccountExt,
+    nep655::DeployUniversalAccountExt,
 };
 use defuse_test_utils::wasms::ESCROW_SWAP_WASM;
 use std::{
@@ -119,7 +119,7 @@ async fn test_deploy_escrow_swap(#[future(awt)] deployer_env: DeployerEnv, uniqu
     let escrow_instance_params = dummy_escrow_params(root.account_id());
     let escrow_instance = {
         let account_id = root
-            .deploy_deterministic_account(
+            .deploy_universal_account(
                 GlobalContractId::AccountId(escrow_controller_instance.contract_id().clone()),
                 ContractStorage::init_state(&escrow_instance_params).unwrap(),
                 NearToken::ZERO,
@@ -217,7 +217,7 @@ async fn test_deploy_escrow_instance_on_dummy_wasm_then_upgrade_code_to_escrow_u
     let escrow_instance_params = dummy_escrow_params(root.account_id());
     let escrow_instance = {
         let account_id = root
-            .deploy_deterministic_account(
+            .deploy_universal_account(
                 GlobalContractId::AccountId(escrow_controller_instance.contract_id().clone()),
                 ContractStorage::init_state(&escrow_instance_params).unwrap(),
                 NearToken::ZERO,

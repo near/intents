@@ -8,7 +8,7 @@ use near_kit::{
     AccountIdRef, Gas, NearToken, SigningNear, protocol::GlobalContractId, rpc::CheckedOutcome,
 };
 
-use crate::{extensions::FnCallTransaction, nep655::DeployDeterministicAccountExt};
+use crate::{extensions::FnCallTransaction, nep655::DeployUniversalAccountExt};
 
 pub use defuse_global_deployer as contract;
 
@@ -28,12 +28,8 @@ impl GDDeployerExt for SigningNear {
         state: DeployerState<'_>,
     ) -> Result<GlobalDeployerContractClient<Self>> {
         Ok(self.contract::<GlobalDeployerContract>(
-            self.deploy_deterministic_account(
-                global_contract_id,
-                state.as_storage(),
-                NearToken::ZERO,
-            )
-            .await?,
+            self.deploy_universal_account(global_contract_id, state.as_storage(), NearToken::ZERO)
+                .await?,
         ))
     }
 }
