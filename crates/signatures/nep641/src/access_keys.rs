@@ -154,6 +154,7 @@ impl PublicKey {
     /// Derive implicit account ID from this public key
     #[inline]
     pub fn to_implicit_account_id(&self) -> AccountId {
+        // TODO: add support for single-key UAIDs
         match self {
             Self::Ed25519(pk) => {
                 // https://docs.near.org/concepts/protocol/account-id#implicit-address

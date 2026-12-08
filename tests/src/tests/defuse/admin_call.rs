@@ -7,7 +7,7 @@ use defuse_sandbox::{
             contract::Role,
             near_promise::{
                 NearPromise, StateInitV1,
-                actions::{UniversalStateInitAction, FunctionCall, NearAction, Transfer},
+                actions::{FunctionCall, NearAction, Transfer, UniversalStateInitAction},
             },
         },
     },
