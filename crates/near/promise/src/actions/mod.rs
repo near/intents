@@ -65,13 +65,23 @@ impl NearAction {
     }
 }
 
-impl From<UniversalStateInit> for NearAction {
+#[cfg(feature = "borsh")]
+impl From<&UniversalStateInit> for NearAction {
     #[inline]
-    fn from(state_init: UniversalStateInit) -> Self {
+    fn from(state_init: &UniversalStateInit) -> Self {
         UniversalStateInitAction::from(state_init).into()
     }
 }
 
+#[cfg(feature = "borsh")]
+impl From<UniversalStateInit> for NearAction {
+    #[inline]
+    fn from(state_init: UniversalStateInit) -> Self {
+        (&state_init).into()
+    }
+}
+
+#[cfg(feature = "borsh")]
 impl From<UniversalStateInitV1> for NearAction {
     #[inline]
     fn from(state_init: UniversalStateInitV1) -> Self {

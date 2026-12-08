@@ -2,8 +2,8 @@ use near_gas::NearGas as Gas;
 use near_global_contracts::{RawStateInit, UniversalStateInit, UniversalStateInitV1};
 use near_token::NearToken;
 
-/// `DeterministicStateInit` [action](crate::actions::NearAction)
-/// as per [NEP-616](https://github.com/near/NEPs/blob/master/neps/nep-0616.md)
+/// `UniversalStateInit` [action](crate::actions::NearAction)
+/// as per [NEP-655](https://github.com/near/NEPs/blob/master/neps/nep-0655.md)
 #[must_use = "promises do nothing unless you `.build()` them"]
 #[cfg_attr(
     feature = "serde",
@@ -20,8 +20,12 @@ use near_token::NearToken;
 #[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct UniversalStateInitAction {
+    /// Initialization state for the receiver account
     pub state_init: RawStateInit,
 
+    /// Amount to attach for storage staking in case when the receiver account gets initialized
+    /// by this action. Unused amount, if any, will be refunded to
+    /// [`refund_to`](field@crate::NearPromise::refund_to) or predecessor, otherwise.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "NearToken::is_zero")
@@ -30,6 +34,10 @@ pub struct UniversalStateInitAction {
 }
 
 impl UniversalStateInitAction {
+    /// Initialize an account with given state init.
+    ///
+    /// By default, no deposit is attached for storage staking. See [`.deposit()`](Self::deposit)
+    /// to attach some.
     #[inline]
     pub fn new(state_init: impl Into<RawStateInit>) -> Self {
         Self {
@@ -38,6 +46,9 @@ impl UniversalStateInitAction {
         }
     }
 
+    /// Attach given amount for the storage staking in case when the receiver account gets
+    /// initialized by this action. Unused amount, if any, will be refunded to
+    /// [`refund_to`](field@crate::NearPromise::refund_to) or predecessor, otherwise.
     #[inline]
     pub const fn deposit(mut self, deposit: NearToken) -> Self {
         self.deposit = deposit;
@@ -83,13 +94,23 @@ impl UniversalStateInitAction {
     }
 }
 
-impl From<UniversalStateInit> for UniversalStateInitAction {
+#[cfg(feature = "borsh")]
+impl From<&UniversalStateInit> for UniversalStateInitAction {
     #[inline]
-    fn from(state_init: UniversalStateInit) -> Self {
+    fn from(state_init: &UniversalStateInit) -> Self {
         Self::new(state_init)
     }
 }
 
+#[cfg(feature = "borsh")]
+impl From<UniversalStateInit> for UniversalStateInitAction {
+    #[inline]
+    fn from(state_init: UniversalStateInit) -> Self {
+        (&state_init).into()
+    }
+}
+
+#[cfg(feature = "borsh")]
 impl From<UniversalStateInitV1> for UniversalStateInitAction {
     #[inline]
     fn from(state_init: UniversalStateInitV1) -> Self {
@@ -97,6 +118,7 @@ impl From<UniversalStateInitV1> for UniversalStateInitAction {
     }
 }
 
+#[cfg(feature = "borsh")]
 impl From<RawStateInit> for UniversalStateInitAction {
     #[inline]
     fn from(state_init: RawStateInit) -> Self {

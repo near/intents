@@ -60,6 +60,14 @@ impl NearPromise {
         }
     }
 
+    /// Create a new promise and initialize the receiver from its state init.
+    #[inline]
+    pub fn state_init(state_init: impl Into<RawStateInit>, deposit: NearToken) -> Self {
+        let state_init = state_init.into();
+        Self::new(state_init.try_derive_account_id().unwrap()) // TODO: no unwrap, use unchecked
+            .add_action(UniversalStateInitAction::new(state_init).deposit(deposit))
+    }
+
     /// Set an account where all failed/unused deposits should be refunded
     /// instead of the caller contract itself.
     #[inline]
@@ -68,17 +76,10 @@ impl NearPromise {
         self
     }
 
+    /// Add an action to transfer a given amount of NEAR tokens to the receiver.
     #[inline]
     pub fn transfer(self, amount: NearToken) -> Self {
         self.add_action(Transfer { amount })
-    }
-
-    // TODO: make initialize with state_init, not modify self
-    #[inline]
-    pub fn state_init(state_init: impl Into<RawStateInit>, deposit: NearToken) -> Self {
-        let state_init = state_init.into();
-        Self::new(state_init.try_derive_account_id().unwrap()) // TODO: no unwrap, use unchecked
-            .add_action(UniversalStateInitAction::new(state_init).deposit(deposit))
     }
 
     /// Add `FunctionCall` action to this promise
@@ -228,9 +229,26 @@ impl Extend<NearAction> for NearPromise {
     }
 }
 
+#[cfg(feature = "borsh")]
+impl From<&UniversalStateInit> for NearPromise {
+    #[inline]
+    fn from(state_init: &UniversalStateInit) -> Self {
+        RawStateInit::from(state_init).into()
+    }
+}
+
+#[cfg(feature = "borsh")]
 impl From<UniversalStateInit> for NearPromise {
     #[inline]
     fn from(state_init: UniversalStateInit) -> Self {
+        (&state_init).into()
+    }
+}
+
+#[cfg(feature = "borsh")]
+impl From<UniversalStateInitV1> for NearPromise {
+    #[inline]
+    fn from(state_init: UniversalStateInitV1) -> Self {
         RawStateInit::from(state_init).into()
     }
 }
