@@ -52,6 +52,7 @@ pub struct FunctionCall {
     )]
     pub gas: Gas,
 
+    // TODO: remove it at all?
     /// Weight for unused gas distribution.
     ///
     /// Zero `weight` means that no unused gas will be distributed to this

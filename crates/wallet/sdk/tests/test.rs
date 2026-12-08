@@ -45,35 +45,34 @@ async fn rotate(
                 .internal([WalletOp::AddExtension {
                     account_id: extension.real_account_id().clone(),
                 }])
-                .external([NearPromise::new(extension.real_account_id())
-                    .deterministic_state_init(
-                        extension.deterministic_state_init().clone(),
-                        NearToken::ZERO,
-                    )
-                    .function_call(
-                        FunctionCall::name("w_execute_signed")
-                            .attach_deposit(NearToken::from_yoctonear(1))
-                            .args_json({
-                                let (msg, proof) = extension
-                                    .sign(
-                                        NearPromise::new(master.real_account_id()).function_call(
-                                            FunctionCall::name("w_execute_extension")
-                                                .attach_deposit(NearToken::from_yoctonear(1))
-                                                .args_json(json!({"request": Request::from(
-                                                    WalletOp::SetSignatureMode {
-                                                        enable: false,
-                                                    }),
-                                                }))
-                                                .gas(Gas::from_tgas(10)),
-                                        ),
-                                    )
-                                    .await
-                                    .unwrap();
+                .external([NearPromise::state_init(
+                    extension.state_init().clone(),
+                    NearToken::ZERO,
+                )
+                .function_call(
+                    FunctionCall::name("w_execute_signed")
+                        .attach_deposit(NearToken::from_yoctonear(1))
+                        .args_json({
+                            let (msg, proof) = extension
+                                .sign(
+                                    NearPromise::new(master.real_account_id()).function_call(
+                                        FunctionCall::name("w_execute_extension")
+                                            .attach_deposit(NearToken::from_yoctonear(1))
+                                            .args_json(json!({"request": Request::from(
+                                                WalletOp::SetSignatureMode {
+                                                    enable: false,
+                                                }),
+                                            }))
+                                            .gas(Gas::from_tgas(10)),
+                                    ),
+                                )
+                                .await
+                                .unwrap();
 
-                                json!({ "msg": msg, "proof": proof })
-                            })
-                            .gas(Gas::from_tgas(20)),
-                    )]),
+                            json!({ "msg": msg, "proof": proof })
+                        })
+                        .gas(Gas::from_tgas(20)),
+                )]),
         )
         .await
         .unwrap();

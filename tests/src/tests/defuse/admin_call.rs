@@ -7,7 +7,7 @@ use defuse_sandbox::{
             contract::Role,
             near_promise::{
                 NearPromise, StateInitV1,
-                actions::{DeterministicStateInit, FunctionCall, NearAction, Transfer},
+                actions::{UniversalStateInitAction, FunctionCall, NearAction, Transfer},
             },
         },
     },
@@ -250,8 +250,8 @@ async fn admin_call_accepts_only_allowed_actions(
 
     let promise =
         [
-            NearPromise::new(receiver.account_id()).add_action(NearAction::DeterministicStateInit(
-                DeterministicStateInit {
+            NearPromise::new(receiver.account_id()).add_action(NearAction::UniversalStateInit(
+                UniversalStateInitAction {
                     state_init: StateInitV1::code(env.defuse.contract_id().to_owned()).into(),
                     deposit: NearToken::from_yoctonear(0),
                 },

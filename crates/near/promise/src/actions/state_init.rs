@@ -1,5 +1,5 @@
 use near_gas::NearGas as Gas;
-use near_global_contracts::{StateInit, StateInitV1};
+use near_global_contracts::{RawStateInit, UniversalStateInit, UniversalStateInitV1};
 use near_token::NearToken;
 
 /// `DeterministicStateInit` [action](crate::actions::NearAction)
@@ -19,8 +19,8 @@ use near_token::NearToken;
 )]
 #[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct DeterministicStateInit {
-    pub state_init: StateInit,
+pub struct UniversalStateInitAction {
+    pub state_init: RawStateInit,
 
     #[cfg_attr(
         feature = "serde",
@@ -29,9 +29,9 @@ pub struct DeterministicStateInit {
     pub deposit: NearToken,
 }
 
-impl DeterministicStateInit {
+impl UniversalStateInitAction {
     #[inline]
-    pub fn new(state_init: impl Into<StateInit>) -> Self {
+    pub fn new(state_init: impl Into<RawStateInit>) -> Self {
         Self {
             state_init: state_init.into(),
             deposit: NearToken::ZERO,
@@ -44,65 +44,85 @@ impl DeterministicStateInit {
         self
     }
 
+    #[cfg(feature = "borsh")]
     pub(crate) fn estimate_gas(&self) -> Gas {
         const STATE_INIT_BASE: Gas = Gas::from_tgas(9);
-        const STATE_INIT_PER_ENTRY: Gas = Gas::from_ggas(210);
-        const STATE_INIT_PER_BYTE: Gas = Gas::from_gas(160_000_000);
+        const STATE_INIT_PER_RAW_BYTE: Gas = Gas::from_gas(160_000_000);
 
-        let StateInit::V1(state_init) = &self.state_init;
+        const STATE_INIT_PER_STOAGE_ENTRY: Gas = Gas::from_ggas(210);
+        const STATE_INIT_PER_ACCESS_KEY: Gas = Gas::from_ggas(210);
 
         STATE_INIT_BASE
             .saturating_add(
-                STATE_INIT_PER_ENTRY
-                    .saturating_mul(state_init.data.len().try_into().unwrap_or(u64::MAX)),
+                STATE_INIT_PER_RAW_BYTE
+                    .saturating_mul(self.state_init.0.len().try_into().unwrap_or(u64::MAX)),
             )
             .saturating_add(
-                STATE_INIT_PER_BYTE.saturating_mul(
-                    state_init
-                        .data
-                        .iter()
-                        .map(|(k, v)| k.len().saturating_add(v.len()))
-                        .fold(0usize, usize::saturating_add)
-                        .try_into()
-                        .unwrap_or(u64::MAX),
-                ),
+                // TODO: verify canonical?...
+                match ::borsh::from_slice::<UniversalStateInit>(&self.state_init.0) {
+                    Ok(UniversalStateInit::V1(state_init)) => STATE_INIT_PER_STOAGE_ENTRY
+                        .saturating_mul(state_init.data.len().try_into().unwrap_or(u64::MAX))
+                        .saturating_add(STATE_INIT_PER_ACCESS_KEY.saturating_mul(
+                            state_init.access_keys.len().try_into().unwrap_or(u64::MAX),
+                        )),
+                    Err(_) => {
+                        // If borsh deserialization has failed, then it can mean one of two things:
+                        // * either this state_init is invalid - it will fail on-chain anyway;
+                        // * or it (or one of its access keys) is of a newer version that this crate
+                        //   version doesn't yet support.
+                        //
+                        // In case of the latter, we assume that the newer state init version still
+                        // has `data` field with key/value storage entries and that they're charged
+                        // at the same price. If so, then here we assume the most common case when
+                        // there was only a single entry or a single access key (they cost
+                        // approximately the same).
+                        STATE_INIT_PER_STOAGE_ENTRY // assume a single entry / access key
+                    }
+                },
             )
     }
 }
 
-impl From<StateInit> for DeterministicStateInit {
+impl From<UniversalStateInit> for UniversalStateInitAction {
     #[inline]
-    fn from(state_init: StateInit) -> Self {
+    fn from(state_init: UniversalStateInit) -> Self {
         Self::new(state_init)
     }
 }
 
-impl From<StateInitV1> for DeterministicStateInit {
+impl From<UniversalStateInitV1> for UniversalStateInitAction {
     #[inline]
-    fn from(state_init: StateInitV1) -> Self {
-        StateInit::from(state_init).into()
+    fn from(state_init: UniversalStateInitV1) -> Self {
+        UniversalStateInit::from(state_init).into()
+    }
+}
+
+impl From<RawStateInit> for UniversalStateInitAction {
+    #[inline]
+    fn from(state_init: RawStateInit) -> Self {
+        Self::new(state_init)
     }
 }
 
 #[cfg(feature = "near-kit")]
 const _: () = {
-    use near_kit_primitives::protocol::DeterministicStateInitAction;
+    use near_kit_primitives::protocol::UniversalStateInitAction as KitUniversalStateInitAction;
 
-    impl From<DeterministicStateInitAction> for DeterministicStateInit {
+    impl From<KitUniversalStateInitAction> for UniversalStateInitAction {
         #[inline]
-        fn from(value: DeterministicStateInitAction) -> Self {
+        fn from(value: KitUniversalStateInitAction) -> Self {
             Self {
-                state_init: value.state_init,
+                state_init: RawStateInit(value.state_init),
                 deposit: value.deposit,
             }
         }
     }
 
-    impl From<DeterministicStateInit> for DeterministicStateInitAction {
+    impl From<UniversalStateInitAction> for KitUniversalStateInitAction {
         #[inline]
-        fn from(value: DeterministicStateInit) -> Self {
+        fn from(value: UniversalStateInitAction) -> Self {
             Self {
-                state_init: value.state_init,
+                state_init: value.state_init.0,
                 deposit: value.deposit,
             }
         }
@@ -112,21 +132,26 @@ const _: () = {
 #[cfg(test)]
 mod tests {
 
-    use near_global_contracts::{GlobalContractId, StateInitV1};
+    use std::collections::BTreeSet;
+
+    use near_global_contracts::GlobalContractId;
 
     use super::*;
 
     #[test]
     fn estimate_gas_zba() {
-        let estimate = DeterministicStateInit {
-            state_init: StateInit::V1(StateInitV1 {
-                code: GlobalContractId::AccountId(
+        let estimate = UniversalStateInitAction {
+            // TODO: use constructor
+            state_init: UniversalStateInit::V1(UniversalStateInitV1 {
+                code: Some(GlobalContractId::AccountId(
                     "longlonglonglonglonglonglonglonglonglonglonglonglonglonglonglong"
                         .parse()
                         .unwrap(),
-                ),
+                )),
                 data: (0..=16).map(|i| (vec![i], vec![])).collect(),
-            }),
+                access_keys: BTreeSet::new(),
+            })
+            .to_raw(),
             deposit: NearToken::from_near(1),
         }
         .estimate_gas();

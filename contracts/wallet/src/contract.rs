@@ -314,7 +314,7 @@ where
                 a,
                 NearAction::FunctionCall(_)
                     | NearAction::Transfer(_)
-                    | NearAction::DeterministicStateInit(_)
+                    | NearAction::UniversalStateInit(_)
             )
         }) {
             // There is no support for other actions, since they operate on

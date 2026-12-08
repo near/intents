@@ -27,6 +27,7 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_hours(1);
 )]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Nonces {
+    // TODO: timeout is also limiting validity of ECCs, which implicitly limits the gas costs
     /// Fixed timeout, i.e. maximum validity timespan for each nonce.
     #[cfg_attr(
         feature = "borsh",

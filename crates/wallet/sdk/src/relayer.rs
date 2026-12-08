@@ -7,7 +7,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use defuse_wallet::{RequestMessage, StateInit};
+use defuse_wallet::{RawStateInit, RequestMessage};
 use impl_tools::autoimpl;
 use near_kit::{
     Error, Gas, NearToken, SigningNear,
@@ -31,7 +31,7 @@ pub struct WalletRelayRequest {
     /// This is only required for the first transaction. If the contract is
     /// already initialized, this is no-op.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub deterministic_state_init: Option<StateInit>,
+    pub state_init: Option<RawStateInit>,
 
     /// Signed message
     pub msg: RequestMessage,
@@ -46,7 +46,7 @@ impl WalletRelayRequest {
     #[inline]
     pub fn new(msg: RequestMessage, proof: impl Into<String>) -> Self {
         Self {
-            deterministic_state_init: None,
+            state_init: None,
             msg,
             proof: proof.into(),
         }
@@ -54,8 +54,8 @@ impl WalletRelayRequest {
 
     #[must_use]
     #[inline]
-    pub fn deterministic_state_init(mut self, state_init: impl Into<StateInit>) -> Self {
-        self.deterministic_state_init = Some(state_init.into());
+    pub fn state_init(mut self, state_init: impl Into<RawStateInit>) -> Self {
+        self.state_init = Some(state_init.into());
         self
     }
 }
@@ -105,12 +105,13 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
             .max_nonce_retries(u32::MAX)
             .transaction(&request.msg.signer_id);
 
-        if let Some(state_init) = request.deterministic_state_init {
-            if state_init.derive_account_id() != request.msg.signer_id {
+        if let Some(state_init) = request.state_init {
+            // TODO: no unwrap, use unchecked()
+            if state_init.try_derive_account_id().unwrap() != request.msg.signer_id {
                 return Err(Error::Validation("invalid state_init".to_string()));
             }
 
-            tx = tx.add_action(Action::state_init(
+            tx = tx.add_action(Action::universal_state_init(
                 state_init,
                 // wallet-contract should fit into ZBA limits
                 NearToken::ZERO,

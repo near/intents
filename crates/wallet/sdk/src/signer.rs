@@ -36,7 +36,7 @@ pub trait WalletSigner<S: SignatureSchema>: Sync {
 #[allow(clippy::redundant_pub_crate)]
 #[async_trait]
 pub(crate) trait DynWalletSigner<S: SignatureSchema>: Send + Sync {
-    fn dyn_public_key(&self) -> S::PublicKey;
+    fn dyn_public_key(&self) -> S::PublicKey; // TODO: String?...
 
     async fn dyn_sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Proof>;
 

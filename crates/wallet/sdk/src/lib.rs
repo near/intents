@@ -115,13 +115,14 @@ impl WalletBuilder {
         SS: WalletSigner<S> + 'static,
         SS::Error: StdError + Send + Sync + 'static,
     {
-        let state_init = StateInit::V1(StateInitV1 {
-            code: code.into(),
+        let state_init = UniversalStateInit::V1(UniversalStateInitV1 {
+            code: Some(code.into()),
             data: State::new(signer.public_key())
                 .subwallet_id(self.subwallet_id)
                 .timeout(self.timeout)
                 .extensions(self.extensions)
                 .as_storage(),
+            ..Default::default() // TODO: use constructor
         });
 
         Wallet {
@@ -174,7 +175,8 @@ pub struct Wallet<S: SignatureSchema> {
     /// Real account ID
     account_id: AccountId,
     /// Initialization state for real account ID
-    state_init: Arc<StateInit>,
+    // TODO: make it optional?
+    state_init: Arc<UniversalStateInit>,
     /// Currently configured extension chain
     as_extension_chain: Vec<AccountId>,
 
@@ -381,7 +383,7 @@ where
     /// This is handled automatically when [sending](Self::sign_and_send) signed on-chain messages.
     /// See [`.initialize()`](Self::initialize) for manual initialization.
     #[inline]
-    pub fn deterministic_state_init(&self) -> &StateInit {
+    pub fn state_init(&self) -> &UniversalStateInit {
         &self.state_init
     }
 
@@ -741,8 +743,7 @@ const _: () = {
 
             let (msg, proof) = self.sign(request).await?;
 
-            let req = WalletRelayRequest::new(msg, proof)
-                .deterministic_state_init(self.deterministic_state_init().clone());
+            let req = WalletRelayRequest::new(msg, proof).state_init(self.state_init().clone());
 
             relayer.relay_wallet_msg(req).await.context("relayer")
         }
