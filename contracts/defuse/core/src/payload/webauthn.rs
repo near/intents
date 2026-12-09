@@ -1,6 +1,6 @@
-use defuse_digest::{Digest, sha2::Sha256};
 pub use defuse_webauthn::WebauthnAssertion;
 use defuse_webauthn::{IgnoreUserVerification, ed25519::Ed25519, p256::P256};
+use near_digest::{Digest, sha2::Sha256};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{

@@ -5,9 +5,9 @@ use core::fmt::Display;
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use defuse_crypto::Curve;
-use defuse_digest::{Digest, sha2::Sha256};
 use defuse_nep461::{OffchainMessage, SignedMessageNep};
 use digest_io::IoWrapper;
+use near_digest::{Digest, sha2::Sha256};
 
 /// [NEP-413](https://github.com/near/NEPs/blob/master/neps/nep-0413.md)
 /// Offchain Signing Standard

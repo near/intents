@@ -122,7 +122,7 @@ impl WalletBuilder {
                 .timeout(self.timeout)
                 .extensions(self.extensions)
                 .as_storage(),
-            ..Default::default() // TODO: use constructor
+            ..Default::default()
         });
 
         Wallet {
@@ -176,7 +176,7 @@ pub struct Wallet<S: SignatureSchema> {
     /// Real account ID
     account_id: AccountId,
     /// Initialization state for real account ID
-    // TODO: make it optional?
+    // TODO: make it optional and allow to rotate keys?
     state_init: Arc<UniversalStateInit>,
     /// Currently configured extension chain
     as_extension_chain: Vec<AccountId>,

@@ -1121,7 +1121,6 @@ dependencies = [
  "defuse-borsh-utils",
  "defuse-controller",
  "defuse-core",
- "defuse-digest",
  "defuse-map-utils",
  "defuse-near-promise",
  "defuse-near-utils",
@@ -1134,6 +1133,7 @@ dependencies = [
  "impl-tools 0.13.0",
  "itertools",
  "near-contract-standards",
+ "near-digest",
  "near-plugins",
  "near-sdk",
  "proptest",
@@ -1228,7 +1228,6 @@ dependencies = [
  "defuse-borsh-utils",
  "defuse-core",
  "defuse-crypto",
- "defuse-digest",
  "defuse-erc191",
  "defuse-fees",
  "defuse-map-utils",
@@ -1248,6 +1247,7 @@ dependencies = [
  "impl-tools 0.13.0",
  "itertools",
  "near-account-id",
+ "near-digest",
  "near-gas",
  "near-kit",
  "near-sdk",
@@ -1299,29 +1299,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "defuse-digest"
-version = "0.1.0"
-dependencies = [
- "defuse-digest",
- "digest 0.11.3",
- "hex-literal",
- "impl-tools 0.13.0",
- "near-sdk",
- "near-sdk-env",
- "ripemd 0.2.0",
- "rstest",
- "sha2 0.11.1",
- "sha3 0.11.0",
- "zeroize",
-]
-
-[[package]]
 name = "defuse-erc191"
 version = "0.1.0"
 dependencies = [
  "defuse-crypto",
- "defuse-digest",
  "hex-literal",
+ "near-digest",
  "rstest",
 ]
 
@@ -1375,11 +1358,11 @@ dependencies = [
  "borsh",
  "cfg_eval",
  "defuse-borsh-utils",
- "defuse-digest",
  "defuse-global-deployer",
  "defuse-serde-utils",
  "hex-literal",
  "near-account-id",
+ "near-digest",
  "near-kit-primitives",
  "near-sdk",
  "schemars 0.8.22",
@@ -1399,7 +1382,6 @@ dependencies = [
  "borsh",
  "curve25519-dalek 5.0.0",
  "defuse-crypto",
- "defuse-digest",
  "defuse-kdf",
  "digest 0.11.3",
  "digest-io",
@@ -1409,6 +1391,7 @@ dependencies = [
  "hex-literal",
  "impl-tools 0.13.0",
  "k256",
+ "near-digest",
  "near-sdk",
  "rstest",
  "tokio",
@@ -1452,11 +1435,11 @@ dependencies = [
 name = "defuse-mpc-kdf"
 version = "0.1.0"
 dependencies = [
- "defuse-digest",
  "defuse-kdf",
  "hex-literal",
  "impl-tools 0.13.0",
  "near-account-id",
+ "near-digest",
  "near-sdk",
  "rstest",
 ]
@@ -1535,11 +1518,11 @@ dependencies = [
  "borsh",
  "cfg_eval",
  "defuse-crypto",
- "defuse-digest",
  "defuse-nep413",
  "defuse-nep461",
  "digest-io",
  "hex-literal",
+ "near-digest",
  "near-kit-primitives",
  "rstest",
  "schemars 0.8.22",
@@ -1560,7 +1543,6 @@ dependencies = [
  "borsh",
  "defuse-borsh-utils",
  "defuse-crypto",
- "defuse-digest",
  "defuse-nep413",
  "defuse-nep641",
  "defuse-serde-utils",
@@ -1572,6 +1554,7 @@ dependencies = [
  "hex-literal",
  "itertools",
  "near-account-id",
+ "near-digest",
  "near-global-contracts",
  "near-kit",
  "near-kit-sandbox",
@@ -1598,11 +1581,11 @@ dependencies = [
  "arbitrary",
  "borsh",
  "cfg_eval",
- "defuse-digest",
  "defuse-outlayer-app",
  "defuse-serde-utils",
  "hex-literal",
  "near-account-id",
+ "near-digest",
  "near-kit-primitives",
  "near-sdk",
  "schemars 0.8.22",
@@ -1663,7 +1646,6 @@ dependencies = [
  "anyhow",
  "defuse",
  "defuse-core",
- "defuse-digest",
  "defuse-escrow-swap",
  "defuse-global-deployer",
  "defuse-nep245",
@@ -1673,6 +1655,7 @@ dependencies = [
  "defuse-test-utils",
  "defuse-wallet-sdk",
  "near-contract-standards",
+ "near-digest",
  "near-kit",
  "near-kit-sandbox",
  "near-sdk",
@@ -1686,8 +1669,8 @@ name = "defuse-sep53"
 version = "0.1.0"
 dependencies = [
  "defuse-crypto",
- "defuse-digest",
  "hex-literal",
+ "near-digest",
  "rstest",
  "stellar-strkey",
 ]
@@ -1723,7 +1706,6 @@ dependencies = [
  "arbitrary",
  "borsh",
  "defuse-core",
- "defuse-digest",
  "defuse-fees",
  "defuse-near-utils",
  "defuse-randomness",
@@ -1736,6 +1718,7 @@ dependencies = [
  "multi-token-receiver-stub",
  "near-account-id",
  "near-contract-standards",
+ "near-digest",
  "rstest",
  "serde_json",
  "strum 0.28.0",
@@ -1766,8 +1749,8 @@ name = "defuse-tip191"
 version = "0.1.0"
 dependencies = [
  "defuse-crypto",
- "defuse-digest",
  "hex-literal",
+ "near-digest",
  "rstest",
 ]
 
@@ -1798,11 +1781,11 @@ dependencies = [
  "arbitrary_with",
  "cfg_eval",
  "defuse-crypto",
- "defuse-digest",
  "defuse-serde-utils",
  "defuse-time",
  "defuse-ton-connect",
  "hex-literal",
+ "near-digest",
  "rstest",
  "schemars 0.8.22",
  "serde",
@@ -1838,7 +1821,6 @@ dependencies = [
  "cfg_eval",
  "defuse-bitmap",
  "defuse-borsh-utils",
- "defuse-digest",
  "defuse-near-promise",
  "defuse-nep641",
  "defuse-time",
@@ -1847,6 +1829,7 @@ dependencies = [
  "hex-literal",
  "impl-tools 0.13.0",
  "near-account-id",
+ "near-digest",
  "near-sdk",
  "rstest",
  "schemars 0.8.22",
@@ -1968,10 +1951,10 @@ dependencies = [
  "arbitrary",
  "borsh",
  "defuse-crypto",
- "defuse-digest",
  "defuse-webauthn",
  "hex-literal",
  "impl-tools 0.13.0",
+ "near-digest",
  "rand 0.10.3",
  "rstest",
  "schemars 0.8.22",
@@ -3529,6 +3512,7 @@ dependencies = [
  "digest 0.11.3",
  "impl-tools 0.12.0",
  "near-sdk-env",
+ "sha2 0.11.1",
  "sha3 0.11.0",
 ]
 

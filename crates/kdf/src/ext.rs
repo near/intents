@@ -26,7 +26,7 @@ pub trait DeriveExt {
     /// #     crypto::ed25519::ed25519_dalek,
     /// #     schema::{digest::Digest, ReduceScalar},
     /// # };
-    /// # use defuse_digest::sha3::Sha3_256;
+    /// # use near_digest::sha3::Sha3_256;
     /// # use hex_literal::hex;
     ///
     /// # let signer = ed25519_dalek::SigningKey::from_bytes(
@@ -77,7 +77,7 @@ pub trait DeriveExt {
     /// #     crypto::ed25519::ed25519_dalek,
     /// #     schema::{digest::Digest, ReduceScalar},
     /// # };
-    /// # use defuse_digest::sha3::Sha3_256;
+    /// # use near_digest::sha3::Sha3_256;
     ///
     /// # #[tokio::main(flavor = "local")]
     /// # async fn main() -> Result<(), Box<dyn core::error::Error>> {
@@ -138,7 +138,7 @@ pub trait DeriveExt {
     /// #     crypto::secp256k1::k256,
     /// #     schema::{digest::Digest, ReduceScalar},
     /// # };
-    /// # use defuse_digest::sha3::Sha3_256;
+    /// # use near_digest::sha3::Sha3_256;
     /// # use hex_literal::hex;
     ///
     /// # #[tokio::main(flavor = "local")]
@@ -210,7 +210,7 @@ pub trait DeriveExt {
     ///     schema::SchemaFn,
     /// #   schema::{digest::Digest, ReduceScalar},
     /// };
-    /// # use defuse_digest::sha3::Sha3_256;
+    /// # use near_digest::sha3::Sha3_256;
     ///
     /// # #[tokio::main(flavor = "local")]
     /// # async fn main() -> Result<(), Box<dyn core::error::Error>> {
@@ -268,7 +268,7 @@ pub trait DeriveExt {
     /// #     crypto::ed25519::ed25519_dalek,
     /// #     schema::{digest::Digest, ReduceScalar},
     /// # };
-    /// # use defuse_digest::sha3::Sha3_256;
+    /// # use near_digest::sha3::Sha3_256;
     ///
     /// # #[tokio::main(flavor = "local")]
     /// # async fn main() -> Result<(), Box<dyn core::error::Error>> {

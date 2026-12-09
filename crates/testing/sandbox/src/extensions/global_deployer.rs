@@ -1,9 +1,9 @@
 use anyhow::Result;
-use defuse_digest::{Digest, sha2::Sha256};
 use defuse_global_deployer::{
     AsHex, AsWrap, State as DeployerState,
     client::{GlobalDeployerContract, GlobalDeployerContractClient},
 };
+use near_digest::{Digest, sha2::Sha256};
 use near_kit::{
     AccountIdRef, Gas, NearToken, SigningNear, protocol::GlobalContractId, rpc::CheckedOutcome,
 };

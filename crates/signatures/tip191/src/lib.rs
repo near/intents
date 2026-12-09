@@ -2,7 +2,7 @@
 //! Signed Data Standard
 
 use defuse_crypto::{Curve, RecoverableCurve, secp256k1::Secp256k1};
-use defuse_digest::{Digest, sha3::Keccak256};
+use near_digest::{Digest, sha3::Keccak256};
 
 /// [TIP-191](https://github.com/tronprotocol/tips/blob/master/tip-191.md)
 /// Signed Data Standard

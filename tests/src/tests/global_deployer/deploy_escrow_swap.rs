@@ -1,7 +1,6 @@
 use super::*;
 
 use defuse_core::Timestamp;
-use defuse_digest::{Digest, sha2::Sha256};
 use defuse_sandbox::{
     extensions::{
         escrow::{
@@ -14,6 +13,7 @@ use defuse_sandbox::{
     nep655::DeployUniversalAccountExt,
 };
 use defuse_test_utils::wasms::ESCROW_SWAP_WASM;
+use near_digest::{Digest, sha2::Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
     time::Duration,

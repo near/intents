@@ -22,7 +22,6 @@ members = [
   "crates/cli-utils",
   "crates/codec",
   "crates/crypto",
-  "crates/digest",
   "crates/io-utils",
   "crates/kdf",
   "crates/map-utils",
@@ -92,7 +91,6 @@ defuse-borsh-utils.path = "crates/borsh-utils"
 defuse-cli-utils = { path = "crates/cli-utils", default-features = false }
 defuse-codec.path = "crates/codec"
 defuse-crypto = { path = "crates/crypto", default-features = false }
-defuse-digest.path = "crates/digest"
 defuse-io-utils.path = "crates/io-utils"
 defuse-kdf = { path = "crates/kdf", default-features = false }
 
@@ -138,6 +136,7 @@ defuse-tests.path = "tests"
 cargo-near-build = "0.11.5"
 near-account-id = "3.0.0"
 near-contract-standards = "5.32.0"
+near-digest = "0.1.6"
 near-gas = "0.3.7"
 near-global-contracts = "0.3.6"
 near-kit = { version = "0.35", default-features = false }

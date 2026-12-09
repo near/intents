@@ -1,6 +1,6 @@
-use defuse_digest::{Digest, sha3::Keccak256};
 use futures::join;
 use near_account_id::AccountId;
+use near_digest::{Digest, sha3::Keccak256};
 use near_global_contracts::{PublicKeyHandle, UniversalStateInit, UniversalStateInitV1};
 use near_kit::{
     AccountIdRef,

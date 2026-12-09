@@ -9,8 +9,8 @@ repository.workspace = true
 
 [dependencies]
 defuse-crypto = { workspace = true, default-features = false, features = ["ed25519"] }
-defuse-digest = { workspace = true, features = ["sha2"] }
 defuse-time.workspace = true
+near-digest = { workspace = true, features = ["sha2"] }
 tlb-ton.workspace = true
 
 arbitrary = { workspace = true, features = ["derive"], optional = true }

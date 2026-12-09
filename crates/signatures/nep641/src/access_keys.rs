@@ -10,9 +10,9 @@ use defuse_crypto::{
     fmt::{ParseCurveError, TypedCurve, checked_base58_decode_array},
     secp256k1::{Secp256k1, Secp256k1RecoverableSignature, Secp256k1UncompressedPublicKey},
 };
-use defuse_digest::{Digest, sha3::Keccak256};
 use defuse_nep413::Nep413;
 use near_account_id::AccountId;
+use near_digest::{Digest, sha3::Keccak256};
 use near_global_contracts::PublicKeyHandle;
 
 use crate::OffchainMessage;

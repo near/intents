@@ -1,7 +1,7 @@
 use borsh::{BorshDeserialize, BorshSerialize};
 use core::mem;
 use defuse_core::{DefuseError, Result, Salt};
-use defuse_digest::{Digest, sha2::Sha256};
+use near_digest::{Digest, sha2::Sha256};
 use near_sdk::{
     IntoStorageKey, env,
     store::{IterableMap, key::Identity},

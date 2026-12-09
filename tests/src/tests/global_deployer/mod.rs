@@ -1,7 +1,6 @@
 #[cfg(feature = "escrow-swap")]
 mod deploy_escrow_swap;
 
-use defuse_digest::{Digest, sha2::Sha256};
 use defuse_sandbox::{
     AsNep297Event,
     account::AccountExt,
@@ -26,6 +25,7 @@ use defuse_sandbox::{
 };
 use defuse_test_utils::{asserts::ResultAssertsExt, wasms::MT_RECEIVER_STUB_WASM};
 use futures::{FutureExt, future::join_all};
+use near_digest::{Digest, sha2::Sha256};
 use rstest::{fixture, rstest};
 use std::{
     future::IntoFuture,
