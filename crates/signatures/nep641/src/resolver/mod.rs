@@ -166,7 +166,7 @@ impl RpcResolver {
     ///
     /// An authorization (on any level) can be resolved against an implicit account that doesn't
     /// exist on-chain or has not been initialized yet if its initialization state is
-    /// [known](Self::with_state_init) or can be derived from an [access-key](#full-access-keys).
+    /// [known](Self::with_state_init) or can be derived from a single [access-key](#full-access-keys).
     ///
     /// # Block reference
     ///

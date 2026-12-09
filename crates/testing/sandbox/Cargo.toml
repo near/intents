@@ -7,6 +7,9 @@ edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 
+[lib]
+doc = false
+
 [dependencies]
 anyhow.workspace = true
 defuse-core = { workspace = true, features = ["near-kit"] }
