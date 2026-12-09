@@ -12,8 +12,8 @@ use crate::WalletEd25519;
 ///
 /// ```rust
 /// # use defuse_wallet_ed25519::crypto::ed25519::ed25519_dalek;
-/// use defuse_wallet_ed25519::WalletEd25519Signer;
-/// use defuse_wallet_sdk::{Request, SignatureSchema, Wallet};
+/// use defuse_wallet_ed25519::{WalletEd25519, WalletEd25519Signer};
+/// use defuse_wallet_sdk::{Request, SignatureSchema, Wallet, WalletSigner};
 /// # use defuse_wallet_sdk::GlobalContractId;
 /// # use hex_literal::hex;
 /// use rand::{rand_core::UnwrapErr, rngs::SysRng};
@@ -22,16 +22,13 @@ use crate::WalletEd25519;
 /// # );
 ///
 /// # tokio_test::block_on(async {
-/// let signer = ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng));
-/// let wallet = Wallet::new(
-///     GLOBAL_CONTRACT_ID,
-///     WalletEd25519Signer(signer),
-/// );
+/// let signer = WalletEd25519Signer(ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng)));
+/// let wallet = Wallet::new(GLOBAL_CONTRACT_ID, signer.clone());
 ///
 /// let (msg, proof) = wallet.sign(Request::new()).await?;
 ///
 /// assert!(
-///     WalletEd25519::verify_request_msg(&wallet.public_key(), &msg, &proof),
+///     WalletEd25519::verify_request_msg(&signer.public_key(), &msg, &proof),
 ///     "signer produced invalid signature",
 /// );
 /// # Ok::<_, Box<dyn core::error::Error>>(()) }).unwrap();
