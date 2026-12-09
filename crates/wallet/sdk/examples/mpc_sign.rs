@@ -1,6 +1,6 @@
 use defuse_wallet_ed25519::{WalletEd25519, WalletEd25519Signer, crypto::ed25519::ed25519_dalek};
 use defuse_wallet_sdk::{
-    AccountIdRef, Wallet,
+    AccountId, AccountIdRef, Wallet,
     mpc::kdf::{
         DeriveExt,
         crypto::{
@@ -10,7 +10,7 @@ use defuse_wallet_sdk::{
     },
 };
 use hex_literal::hex;
-use near_kit::SigningNear;
+use near_kit::{Near, signer::InMemorySigner};
 use rand::{rand_core::UnwrapErr, rngs::SysRng};
 
 const WALLET_GLOBAL_CONTRACT_ID: &AccountIdRef =
@@ -19,8 +19,11 @@ const WALLET_GLOBAL_CONTRACT_ID: &AccountIdRef =
 const PATH: &str = "derivation path";
 
 #[tokio::main]
-async fn main() {
-    let near = SigningNear::from_env().unwrap();
+async fn main() -> anyhow::Result<()> {
+    let near = Near::mainnet().build().with_signer(InMemorySigner::new(
+        std::env::var("NEAR_ACCOUNT_ID")?.parse::<AccountId>()?,
+        std::env::var("NEAR_PRIVATE_KEY")?.parse()?,
+    ));
 
     // 0. Generate a keypair and Build a wallet
     let signer = ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng));
@@ -34,7 +37,7 @@ async fn main() {
     println!("wallet account ID: {}", wallet.account_id());
 
     // 1. Prepare MPC signer
-    let mpc_signer = wallet.mpc_signer::<Secp256k1>(0).await.unwrap();
+    let mpc_signer = wallet.mpc_signer::<Secp256k1>(0).await?;
 
     // 2. Derive MPC public key
     let derived_pk = mpc_signer.derive_public_key(PATH);
@@ -49,8 +52,7 @@ async fn main() {
     let (signature, recovery_id) = mpc_signer
         // secp256k1 needs 32 byte prehash
         .derive_sign_recoverable(PATH, &prehash)
-        .await
-        .unwrap();
+        .await?;
     println!(
         "signature: {}, (elapsed: {:?})",
         Secp256k1RecoverableSignature::from((signature, recovery_id)),
@@ -62,4 +64,5 @@ async fn main() {
         Secp256k1::recover(&prehash, &signature, recovery_id),
         Some(derived_pk)
     );
+    Ok(())
 }

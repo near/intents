@@ -91,7 +91,7 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
     ) -> Result<SendTxResponse, Self::Error> {
         const MAX_GAS: Gas = Gas::from_pgas(1);
 
-        if request.msg.chain_id != self.near().chain_id().as_str() {
+        if request.msg.chain_id != self.near().chain_id() {
             return Err(Error::Validation("invalid chain_id".to_string()));
         }
 
@@ -99,15 +99,10 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
             return Err(Error::Validation("gas limit exceeded".to_string()));
         }
 
-        let mut tx = self
-            .wait_until::<Included>()
-            // rely on timeouts instead of number of retry attempts
-            .max_nonce_retries(u32::MAX)
-            .transaction(&request.msg.signer_id);
+        let mut tx = self.transaction(&request.msg.signer_id);
 
         if let Some(state_init) = request.state_init {
-            // TODO: no unwrap, use unchecked()
-            if state_init.try_derive_account_id().unwrap() != request.msg.signer_id {
+            if state_init.derive_account_id_unchecked() != request.msg.signer_id {
                 return Err(Error::Validation("invalid state_init".to_string()));
             }
 
@@ -129,7 +124,7 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
                 .ok_or_else(|| Error::InvalidTx(InvalidTxError::Expired.into()))?
                 // add more buffer for short-living requests
                 .saturating_add(BLOCKCHAIN_LAG),
-            tx,
+            tx.wait_until::<Included>(),
         )
         .await
         .map_err(|_| {

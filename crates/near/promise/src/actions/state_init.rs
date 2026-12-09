@@ -1,5 +1,9 @@
-use near_gas::NearGas as Gas;
-use near_global_contracts::{RawStateInit, UniversalStateInit, UniversalStateInitV1};
+#[cfg(feature = "borsh")]
+use ::{
+    near_gas::NearGas as Gas,
+    near_global_contracts::{UniversalStateInit, UniversalStateInitV1},
+};
+use near_global_contracts::RawStateInit;
 use near_token::NearToken;
 
 /// `UniversalStateInit` [action](crate::actions::NearAction)
@@ -70,7 +74,7 @@ impl UniversalStateInitAction {
             )
             .saturating_add(
                 // TODO: verify canonical?...
-                match ::borsh::from_slice::<UniversalStateInit>(&self.state_init.0) {
+                match UniversalStateInit::try_from(&self.state_init) {
                     Ok(UniversalStateInit::V1(state_init)) => STATE_INIT_PER_STOAGE_ENTRY
                         .saturating_mul(state_init.data.len().try_into().unwrap_or(u64::MAX))
                         .saturating_add(STATE_INIT_PER_ACCESS_KEY.saturating_mul(
@@ -118,7 +122,6 @@ impl From<UniversalStateInitV1> for UniversalStateInitAction {
     }
 }
 
-#[cfg(feature = "borsh")]
 impl From<RawStateInit> for UniversalStateInitAction {
     #[inline]
     fn from(state_init: RawStateInit) -> Self {
@@ -134,7 +137,7 @@ const _: () = {
         #[inline]
         fn from(value: KitUniversalStateInitAction) -> Self {
             Self {
-                state_init: RawStateInit(value.state_init),
+                state_init: value.state_init,
                 deposit: value.deposit,
             }
         }
@@ -144,7 +147,7 @@ const _: () = {
         #[inline]
         fn from(value: UniversalStateInitAction) -> Self {
             Self {
-                state_init: value.state_init.0,
+                state_init: value.state_init,
                 deposit: value.deposit,
             }
         }

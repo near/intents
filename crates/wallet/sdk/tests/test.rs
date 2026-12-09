@@ -13,6 +13,7 @@ use futures::{
 use near_kit::{
     CryptoHash, SigningNear,
     protocol::{Action, PublishMode},
+    rpc::Finality,
     transaction::Final,
 };
 use near_kit_sandbox::Sandbox;
@@ -167,10 +168,11 @@ async fn w_init(
 
     assert_eq!(
         near.near()
-            .balance(receiver.account_id())
+            .rpc()
+            .view_account(receiver.account_id(), Finality::Final)
             .await
             .expect("implicit account should be created by incoming transfer")
-            .total,
+            .amount,
         NearToken::from_near(5),
     );
 }

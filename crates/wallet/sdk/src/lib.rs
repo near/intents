@@ -614,7 +614,7 @@ const _: () = {
         pub fn with_client(mut self, client: impl AsRef<Near>) -> Self {
             let client = client.as_ref();
 
-            self = self.with_chain_id(client.chain_id().as_str());
+            self = self.with_chain_id(client.chain_id());
             self.client = Some(client.clone());
 
             self

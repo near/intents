@@ -31,9 +31,12 @@ impl RpcResolver {
                     authorization,
                 })
                 .expect("JSON: serialization failed"),
+                self.state_inits
+                    .get(account_id)
+                    .cloned()
+                    .map(Into::into)
+                    .as_ref(),
                 block,
-                // TODO: "pre-init" if we have StateInit for this AccountId
-                // self.state_inits.get(&account_id),
             )
             .await
             .map_err::<ResolveErrorKind, _>(|err| match err {

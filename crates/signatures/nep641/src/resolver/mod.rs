@@ -4,6 +4,8 @@ mod access_keys;
 mod contract;
 mod error;
 
+use std::collections::HashMap;
+
 pub use self::{access_keys::*, contract::*, error::*};
 
 use futures::{
@@ -11,6 +13,7 @@ use futures::{
     stream::{FuturesUnordered, TryStreamExt},
 };
 use near_account_id::AccountId;
+use near_global_contracts::RawStateInit;
 use near_kit::{
     CryptoHash,
     rpc::{BlockReference, Finality, RpcClient, RpcError},
@@ -33,7 +36,9 @@ pub struct RpcResolver {
     max_sub_auths: usize,
     /// Maximum allowed depth of sub-authorization branches.
     max_depth: usize,
-    // state_inits: HashMap<AccountId, StateInit>,
+
+    /// Initialization states for not-yet-existing accounts
+    state_inits: HashMap<AccountId, RawStateInit>,
 }
 
 impl RpcResolver {
@@ -49,6 +54,7 @@ impl RpcResolver {
             // allow only top-level authorizations by default
             max_sub_auths: 0,
             max_depth: 0,
+            state_inits: HashMap::new(),
         })
     }
 
@@ -116,6 +122,29 @@ impl RpcResolver {
         );
 
         self.max_depth = max_depth;
+        self
+    }
+
+    /// Provide a known state init for an accout which can be [derived](RawStateInit::derive_account_id_unchecked)
+    /// from it.
+    ///
+    /// This allows to resolve authorizations against not-yet-initialized accounts and works for both:
+    /// contract and access keys.
+    #[must_use]
+    #[inline]
+    pub fn with_state_init(self, state_init: impl Into<RawStateInit>) -> Self {
+        self.with_state_inits([state_init.into()])
+    }
+
+    /// Provide multiple known state inits. See [`.with_state_init()`](Self::with_state_init).
+    #[must_use]
+    #[inline]
+    pub fn with_state_inits(mut self, state_inits: impl IntoIterator<Item = RawStateInit>) -> Self {
+        self.state_inits.extend(
+            state_inits
+                .into_iter()
+                .map(|state_init| (state_init.derive_account_id_unchecked(), state_init)),
+        );
         self
     }
 

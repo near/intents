@@ -13,6 +13,7 @@ use defuse_crypto::{
 use defuse_digest::{Digest, sha3::Keccak256};
 use defuse_nep413::Nep413;
 use near_account_id::AccountId;
+use near_global_contracts::PublicKeyHandle;
 
 use crate::OffchainMessage;
 
@@ -207,6 +208,23 @@ impl FromStr for PublicKey {
                 .map(Into::into),
             _ => Err(ParseCurveError::WrongCurveType),
         }
+    }
+}
+
+impl From<&PublicKey> for PublicKeyHandle {
+    #[inline]
+    fn from(pk: &PublicKey) -> Self {
+        match pk {
+            PublicKey::Ed25519(pk) => Self::ED25519(pk.0),
+            PublicKey::Secp256k1(pk) => Self::SECP256K1(pk.0),
+        }
+    }
+}
+
+impl From<PublicKey> for PublicKeyHandle {
+    #[inline]
+    fn from(pk: PublicKey) -> Self {
+        (&pk).into()
     }
 }
 

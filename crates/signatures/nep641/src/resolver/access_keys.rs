@@ -1,6 +1,11 @@
+use defuse_digest::{Digest, sha3::Keccak256};
 use futures::join;
 use near_account_id::AccountId;
-use near_kit::rpc::{AccessKeyPermissionView, BlockReference, RpcError};
+use near_global_contracts::{PublicKeyHandle, UniversalStateInit, UniversalStateInitV1};
+use near_kit::{
+    AccountIdRef,
+    rpc::{AccessKeyPermissionView, BlockReference, RpcError},
+};
 #[cfg(feature = "tracing")]
 use tracing::instrument;
 
@@ -90,9 +95,7 @@ impl RpcResolver {
             // an implicit account derived from this public key, since it can be initialized any time
             // in the future.
             Err(RpcError::AccountNotFound { .. } | RpcError::UninitializedAccount { .. }) => {
-                // TODO: or check if we have `self.state_inits.get(&account_id)` with this public
-                // key added, since it can be just one of them
-                auth.access_key.to_implicit_account_id() == *account_id
+                self.check_implicit_has_access_key(account_id, &auth.access_key)
             }
 
             // Other RPC error -> reject.
@@ -109,6 +112,48 @@ impl RpcResolver {
             block_hash: block.header.hash,
             block_height: block.header.height,
         })
+    }
+
+    /// Check whether a given account ID can be initialized from a (possibly known) state init
+    /// which contains given access key.
+    fn check_implicit_has_access_key(&self, account_id: &AccountIdRef, pk: &PublicKey) -> bool {
+        let pkh: PublicKeyHandle = pk.into();
+
+        // check if we have state init for this account first
+        if let Some(UniversalStateInit::V1(state_init)) = self
+            .state_inits
+            .get(account_id)
+            .map(UniversalStateInit::try_from)
+            .and_then(Result::ok)
+        {
+            // this account ID can be initialized only from this state_init,
+            // so we check if it has given access key in it.
+            return state_init.access_keys.contains(&pkh);
+        }
+
+        // otherwise, construct state_init from a single access key and check if it derives
+        // to the same account ID
+        let state_init = UniversalStateInit::V1(UniversalStateInitV1 {
+            access_keys: [PublicKeyHandle::from(pk)].into(),
+            ..Default::default()
+        });
+        if state_init.derive_account_id() == account_id {
+            return true;
+        }
+
+        // otherwise, fallback to legacy implicit AccountIds
+        match pk {
+            PublicKey::Ed25519(pk) => {
+                // https://docs.near.org/concepts/protocol/account-id#implicit-address
+                hex::encode(pk) == account_id
+            }
+            PublicKey::Secp256k1(pk) => {
+                // https://ethereum.org/en/developers/docs/accounts/#account-creation
+                format!("0x{}", hex::encode(&Keccak256::digest(pk)[12..32])) == account_id
+            }
+            #[allow(unreachable_patterns)] // future public keys will use Universal AccountIds
+            _ => false,
+        }
     }
 }
 
@@ -162,7 +207,7 @@ mod tests {
         let mut near = sandbox.root_account();
 
         let msg = OffchainMessage {
-            chain_id: near.near().chain_id().as_str().to_string(),
+            chain_id: near.near().chain_id().to_string(),
             signer_id: near.account_id().clone(),
             path: vec![],
             timestamp: Timestamp::now() - Duration::from_mins(1),
@@ -215,7 +260,9 @@ mod tests {
             .unwrap()
             .checked()
             .unwrap();
-        near = near.with_signer(InMemorySigner::new(near.account_id(), new_key));
+        near = near
+            .near()
+            .with_signer(InMemorySigner::new(near.account_id(), new_key));
 
         resolver
             .resolve_auth(near.account_id(), &authorization)

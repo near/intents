@@ -30,8 +30,7 @@ impl DeployUniversalAccountExt for SigningNear {
         })
         .to_raw();
 
-        // TODO: use `derive_account_id_unchecked()`
-        let account_id = si.try_derive_account_id().unwrap();
+        let account_id = si.derive_account_id_unchecked();
 
         self.transaction(&account_id)
             .add_action(Action::universal_state_init(si, deposit))

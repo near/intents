@@ -6,8 +6,12 @@ mod transfer;
 
 pub use self::{function_call::*, state_init::*, transfer::*};
 
-use near_gas::NearGas as Gas;
-use near_global_contracts::{RawStateInit, UniversalStateInit, UniversalStateInitV1};
+#[cfg(feature = "borsh")]
+use ::{
+    near_gas::NearGas as Gas,
+    near_global_contracts::{UniversalStateInit, UniversalStateInitV1},
+};
+use near_global_contracts::RawStateInit;
 use near_token::NearToken;
 
 use derive_more::From;

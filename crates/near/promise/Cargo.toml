@@ -18,7 +18,7 @@ arbitrary = { workspace = true, features = ["derive"], optional = true }
 borsh = { workspace = true, features = ["derive"], optional = true }
 cfg_eval = { workspace = true, optional = true }
 near-kit-primitives = { workspace = true, default-features = false, optional = true }
-near-sdk = { workspace = true, features = ["deterministic-account-ids"], optional = true }
+near-sdk = { workspace = true, features = ["deterministic-account-ids", "universal-accounts"], optional = true }
 schemars = { workspace = true, features = ["derive"], optional = true }
 serde = { workspace = true, features = ["derive"], optional = true }
 serde_json = { workspace = true, optional = true }

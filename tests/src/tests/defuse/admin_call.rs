@@ -6,13 +6,14 @@ use defuse_sandbox::{
             DefuseExt,
             contract::Role,
             near_promise::{
-                NearPromise, StateInitV1,
+                NearPromise,
                 actions::{FunctionCall, NearAction, Transfer, UniversalStateInitAction},
             },
         },
     },
     kit::{
-        Gas as NearGas, NearToken, protocol::FunctionCallAction,
+        Gas as NearGas, NearToken,
+        protocol::{FunctionCallAction, UniversalStateInit, UniversalStateInitV1},
         transaction::FunctionCall as KitFunctionCall,
     },
 };
@@ -74,7 +75,7 @@ async fn multiple_actions_with_admin_call(
 
     let first_promise = [NearPromise::new(ft1.contract_id())
         .add_action(into_fn_call_action(
-            ft1.storage_deposit(admin.account_id(), storage)
+            ft1.storage_deposit(admin.account_id(), storage, true)
                 .gas(NearGas::from_tgas(100)),
         ))
         .add_action(into_fn_call_action(
@@ -84,7 +85,7 @@ async fn multiple_actions_with_admin_call(
 
     let second_promise = [NearPromise::new(ft2.contract_id())
         .add_action(into_fn_call_action(
-            ft2.storage_deposit(admin.account_id(), storage)
+            ft2.storage_deposit(admin.account_id(), storage, true)
                 .gas(NearGas::from_tgas(100)),
         ))
         .add_action(into_fn_call_action(
@@ -109,7 +110,7 @@ async fn multiple_actions_with_admin_call(
         .await
         .unwrap();
 
-    let defuse_balance_before = env.balance(env.defuse.contract_id()).await.unwrap().total;
+    let defuse_balance_before = env.account(env.defuse.contract_id()).await.unwrap().amount;
 
     admin
         .defuse_admin_call(
@@ -252,7 +253,11 @@ async fn admin_call_accepts_only_allowed_actions(
         [
             NearPromise::new(receiver.account_id()).add_action(NearAction::UniversalStateInit(
                 UniversalStateInitAction {
-                    state_init: StateInitV1::code(env.defuse.contract_id().to_owned()).into(),
+                    state_init: UniversalStateInit::V1(UniversalStateInitV1 {
+                        code: Some(env.defuse.contract_id().into()),
+                        ..Default::default()
+                    })
+                    .to_raw(),
                     deposit: NearToken::from_yoctonear(0),
                 },
             )),
