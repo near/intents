@@ -76,7 +76,7 @@ impl WalletBuilder {
         self
     }
 
-    /// Set a custom `timeout` (i.e. maximum validity for each nonce) instead
+    /// Set a custom [`timeout`](State::timeout) (i.e. maximum validity for each nonce) instead
     /// of the [default](`DEFAULT_TIMEOUT`) one.
     ///
     /// NOTE: the longer the timeout, the more storage usage in highload environments.
@@ -125,27 +125,17 @@ impl WalletBuilder {
                     .extensions(self.extensions)
                     .as_storage(),
             ),
-        );
+        )
+        .to_raw();
 
-        Wallet {
-            account_id: state_init.derive_account_id(),
-            state_init: state_init.into(),
-            as_extension_chain: Vec::new(),
-            timeout: self.timeout,
-            nonces: Arc::new(Mutex::new(ConcurrentNonces::new(make_rng()))),
-            chain_id: MAINNET.to_string(),
-            signer: Arc::new(SchemaWalletSigner::new(signer)),
-            #[cfg(feature = "near-kit")]
-            client: None,
-            #[cfg(feature = "near-kit")]
-            relayer: None,
-            #[cfg(feature = "mpc")]
-            mpc_contract_id: Some(mpc::MAINNET_MPC_CONTRACT_ID.to_owned()),
-        }
+        let mut w = Wallet::from_account(state_init.derive_account_id_unchecked(), signer)
+            .with_timeout(self.timeout);
+        w.state_init = Some(Arc::new(state_init));
+        w
     }
 }
 
-/// Handle to a wallet contract implementing a specific [`SignatureSchema`].
+/// Handle to a wallet contract.
 ///
 /// # Examples
 ///
@@ -171,14 +161,13 @@ pub struct Wallet {
     /// Real account ID
     account_id: AccountId,
     /// Initialization state for real account ID
-    // TODO: make it optional and allow to rotate keys?
-    state_init: Arc<UniversalStateInit>,
+    state_init: Option<Arc<RawStateInit>>,
     /// Currently configured extension chain
     as_extension_chain: Vec<AccountId>,
 
     /// Current configured chain ID
     chain_id: ChainId,
-    /// Fixed timeout for [`RequestMessage`]s.
+    /// Fixed _maximum_ timeout for [`RequestMessage`]s.
     timeout: Duration,
     /// Semi-sequential nonces
     nonces: Arc<Mutex<ConcurrentNonces<SmallRng>>>,
@@ -201,7 +190,10 @@ pub struct Wallet {
 
 impl Wallet {
     #[allow(clippy::doc_link_code)]
-    /// Shorthand for [`WalletBuilder::new()`](WalletBuilder::new)[`.build()`](WalletBuilder::build).
+    /// Derive a new wallet instance from signer's public key and an ID of (globally deployed)
+    /// contract code for wallet variant implementing this [`SignatureSchema`].
+    ///
+    /// It is a shorthand for [`WalletBuilder::new()`](WalletBuilder::new)[`.build()`](WalletBuilder::build).
     #[inline]
     pub fn new<S>(
         code: impl Into<GlobalContractId>,
@@ -212,6 +204,44 @@ impl Wallet {
         S::PublicKey: BorshSerialize,
     {
         WalletBuilder::new().build(code, signer)
+    }
+
+    /// Create a new wallet handle from an existing account.
+    #[inline]
+    pub fn from_account<S>(
+        account_id: impl Into<AccountId>,
+        signer: impl WalletSigner<S, Error: StdError + Send + Sync + 'static> + 'static,
+    ) -> Self
+    where
+        S: SignatureSchema + 'static,
+        S::PublicKey: BorshSerialize,
+    {
+        Self {
+            account_id: account_id.into(),
+            state_init: None,
+            as_extension_chain: Vec::new(),
+            timeout: DEFAULT_TIMEOUT,
+            nonces: Arc::new(Mutex::new(ConcurrentNonces::new(make_rng()))),
+            chain_id: MAINNET.to_string(),
+            signer: Arc::new(SchemaWalletSigner::new(signer)),
+            #[cfg(feature = "near-kit")]
+            client: None,
+            #[cfg(feature = "near-kit")]
+            relayer: None,
+            #[cfg(feature = "mpc")]
+            mpc_contract_id: Some(mpc::MAINNET_MPC_CONTRACT_ID.to_owned()),
+        }
+    }
+
+    /// Set a custom `timeout`, i.e. _maximum_ validity for each nonce in signed on-chain requests.
+    ///
+    /// The actual timeout checked by the contract is `min(msg.timeout, contract.timeout)`, so
+    /// setting a timeout bigger than [configured on the contract](WalletBuilder::timeout) is no-op.
+    #[must_use]
+    #[inline]
+    pub const fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
     }
 
     /// Set a custom [`chain_id`](RequestMessage::chain_id) for [signing](Self::sign)
@@ -369,8 +399,8 @@ impl Wallet {
         self.as_extension_chain.as_slice()
     }
 
-    // TODO: make it optional?
-    /// Get initialization state for [real account ID](Self::real_account_id) of this wallet.
+    /// Get initialization state for [real account ID](Self::real_account_id) of this wallet,
+    /// if known.
     ///
     /// > A first transaction to the wallet's [real account id](Self::real_account_id) needs to
     /// > include `UniversalStateInit` action in order to initialize the contract before
@@ -379,8 +409,8 @@ impl Wallet {
     /// This is handled automatically when [sending](Self::sign_and_send) signed on-chain messages.
     /// See [`.initialize()`](Self::initialize) for manual initialization.
     #[inline]
-    pub fn state_init(&self) -> &UniversalStateInit {
-        &self.state_init
+    pub fn state_init(&self) -> Option<&RawStateInit> {
+        self.state_init.as_deref()
     }
 
     /// Returns currently [configured](Self::with_chain_id) chain ID for [signing](Self::sign)
@@ -723,7 +753,10 @@ const _: () = {
 
             let (msg, proof) = self.sign(request).await?;
 
-            let req = WalletRelayRequest::new(msg, proof).state_init(self.state_init().clone());
+            let mut req = WalletRelayRequest::new(msg, proof);
+            if let Some(state_init) = self.state_init() {
+                req = req.state_init(state_init.clone());
+            }
 
             relayer.relay_wallet_msg(req).await.context("relayer")
         }

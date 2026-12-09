@@ -45,7 +45,7 @@ async fn rotate(
                     account_id: extension.real_account_id().clone(),
                 }])
                 .external([NearPromise::state_init(
-                    extension.state_init().clone(),
+                    extension.state_init().cloned().unwrap(),
                     NearToken::ZERO,
                 )
                 .function_call(
@@ -203,7 +203,7 @@ async fn w_resolve_auth(
         .expect("failed to sign");
 
     let resolved = resolver
-        .with_state_init(wallet.state_init())
+        .with_state_init(wallet.state_init().cloned().unwrap())
         .resolve_auth(wallet.account_id(), &authorization)
         .await
         .expect("invalid authorization");
