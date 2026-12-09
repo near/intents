@@ -11,8 +11,6 @@ use defuse_crypto::{
     secp256k1::{Secp256k1, Secp256k1RecoverableSignature, Secp256k1UncompressedPublicKey},
 };
 use defuse_nep413::Nep413;
-use near_account_id::AccountId;
-use near_digest::{Digest, sha3::Keccak256};
 use near_global_contracts::PublicKeyHandle;
 
 use crate::OffchainMessage;
@@ -149,26 +147,6 @@ pub enum PublicKey {
     Ed25519(Ed25519PublicKey) = 0,
     Secp256k1(Secp256k1UncompressedPublicKey) = 1,
     // TODO: MlDsa65 (full, not hashed) = 2,
-}
-
-impl PublicKey {
-    /// Derive implicit account ID from this public key
-    #[inline]
-    pub fn to_implicit_account_id(&self) -> AccountId {
-        // TODO: add support for single-key UAIDs
-        match self {
-            Self::Ed25519(pk) => {
-                // https://docs.near.org/concepts/protocol/account-id#implicit-address
-                hex::encode(pk)
-            }
-            Self::Secp256k1(pk) => {
-                // https://ethereum.org/en/developers/docs/accounts/#account-creation
-                format!("0x{}", hex::encode(&Keccak256::digest(pk)[12..32]))
-            }
-        }
-        .try_into()
-        .unwrap_or_else(|_| unreachable!())
-    }
 }
 
 impl Debug for PublicKey {
