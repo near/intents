@@ -161,7 +161,7 @@ bs58 = "0.5.1"
 bytes = "1.12.1"
 cfg_eval = "0.1.2"
 clap = { version = "4.6.4", features = ["derive"] }
-curve25519-dalek = "5.0.0"
+curve25519-dalek = "5.1.0"
 derive_more = "2.0"
 digest = { version = "0.11", default-features = false }
 digest-io = "0.1.0"
