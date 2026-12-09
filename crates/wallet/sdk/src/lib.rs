@@ -115,15 +115,15 @@ impl WalletBuilder {
         SS: WalletSigner<S> + 'static,
         SS::Error: StdError + Send + Sync + 'static,
     {
-        let state_init = UniversalStateInit::V1(UniversalStateInitV1 {
-            code: Some(code.into()),
-            data: State::new(signer.public_key())
-                .subwallet_id(self.subwallet_id)
-                .timeout(self.timeout)
-                .extensions(self.extensions)
-                .as_storage(),
-            ..Default::default()
-        });
+        let state_init = UniversalStateInit::V1(
+            UniversalStateInitV1::default().with_code(code).with_data(
+                State::new(signer.public_key())
+                    .subwallet_id(self.subwallet_id)
+                    .timeout(self.timeout)
+                    .extensions(self.extensions)
+                    .as_storage(),
+            ),
+        );
 
         Wallet {
             account_id: state_init.derive_account_id(),
@@ -750,7 +750,6 @@ const _: () = {
             relayer.relay_wallet_msg(req).await.context("relayer")
         }
 
-        #[allow(clippy::doc_markdown)]
         /// Create a new MPC signer for curve with given domain that can sign
         /// arbitrary payloads on behalf of [effective account ID](Self::account_id).
         ///

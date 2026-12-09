@@ -77,33 +77,37 @@ impl RpcResolver {
             return Err(AccessKeyError::FromTheFuture.into());
         }
 
-        // check access key
-        let is_full_access = match access_key {
+        // check full access key
+        match access_key {
             // Access key exists -> allow only if it has FullAccess permission.
-            Ok(ref access_key) => matches!(
-                access_key.permission,
-                AccessKeyPermissionView::FullAccess
-                    | AccessKeyPermissionView::GasKeyFullAccess { .. }
-            ),
+            Ok(ref access_key) => {
+                if !matches!(
+                    access_key.permission,
+                    AccessKeyPermissionView::FullAccess
+                        | AccessKeyPermissionView::GasKeyFullAccess { .. }
+                ) {
+                    return Err(AccessKeyError::NoFullAccess(auth.access_key.into()).into());
+                }
+            }
 
             // Account exists but it doesn't have this public key added as an access key -> reject.
             // Even if this is an implicit account ID derived from this public key, it could have
             // been deleted by the owner.
-            Err(RpcError::AccessKeyNotFound { .. }) => false,
+            Err(RpcError::AccessKeyNotFound { .. }) => {
+                return Err(AccessKeyError::NotFound(auth.access_key.into()).into());
+            }
 
             // Account doesn't exist on-chain or has not been initialized yet -> allow only if it's
             // an implicit account derived from this public key, since it can be initialized any time
             // in the future.
             Err(RpcError::AccountNotFound { .. } | RpcError::UninitializedAccount { .. }) => {
-                self.check_implicit_has_access_key(account_id, &auth.access_key)
+                if !self.check_implicit_has_access_key(account_id, &auth.access_key) {
+                    return Err(AccessKeyError::Uninitialized(auth.access_key.into()).into());
+                }
             }
 
             // Other RPC error -> reject.
             Err(err) => return Err(err.into()),
-        };
-
-        if !is_full_access {
-            return Err(AccessKeyError::NoFullAccess(auth.access_key).into());
         }
 
         // authorize signed payload, without any pending sub-authorizations
@@ -133,11 +137,10 @@ impl RpcResolver {
 
         // otherwise, construct state_init from a single access key and check if it derives
         // to the same account ID
-        let state_init = UniversalStateInit::V1(UniversalStateInitV1 {
-            access_keys: [PublicKeyHandle::from(pk)].into(),
-            ..Default::default()
-        });
-        if state_init.derive_account_id() == account_id {
+        if UniversalStateInit::V1(UniversalStateInitV1::default().with_access_key(pk))
+            .derive_account_id()
+            == account_id
+        {
             return true;
         }
 
@@ -176,8 +179,16 @@ pub enum AccessKeyError {
     #[error("invalid signature")]
     InvalidSignature,
 
+    #[error("account doesn't have this access key: {0}")]
+    NotFound(PublicKeyHandle),
+
     #[error("access key without FullAccess permission: {0}")]
-    NoFullAccess(PublicKey),
+    NoFullAccess(PublicKeyHandle),
+
+    #[error(
+        "account is uninitialized, its initialization state is not known and cannot be derived from a single access key: {0}"
+    )]
+    Uninitialized(PublicKeyHandle),
 }
 
 #[cfg(test)]
@@ -186,6 +197,7 @@ mod tests {
 
     use defuse_time::Timestamp;
     use near_kit::{
+        NearToken,
         protocol::Action,
         signer::{InMemorySigner, SecretKey, Signer},
         transaction::Final,
@@ -204,7 +216,7 @@ mod tests {
         const PAYLOAD: &str = "Hello, Near!";
 
         let sandbox = Sandbox::builder().fresh().await.unwrap();
-        let mut near = sandbox.root_account();
+        let near = sandbox.root_account();
 
         let msg = OffchainMessage {
             chain_id: near.near().chain_id().to_string(),
@@ -260,12 +272,187 @@ mod tests {
             .unwrap()
             .checked()
             .unwrap();
-        near = near
-            .near()
-            .with_signer(InMemorySigner::new(near.account_id(), new_key));
 
         resolver
             .resolve_auth(near.account_id(), &authorization)
+            .await
+            .expect_err("old authorization must be invalid after key rotation");
+    }
+
+    #[tokio::test]
+    async fn implicit() {
+        const PAYLOAD: &str = "Hello, Near!";
+
+        let sandbox = Sandbox::builder().fresh().await.unwrap();
+        let near = sandbox.root_account();
+
+        let signer = InMemorySigner::universal(SecretKey::generate_ed25519());
+
+        let msg = OffchainMessage {
+            chain_id: near.near().chain_id().to_string(),
+            signer_id: signer.account_id().clone(),
+            path: vec![],
+            timestamp: Timestamp::now() - Duration::from_mins(1),
+            payload: PAYLOAD.to_string(),
+        };
+
+        let signed = signer
+            .key()
+            .sign_nep413(signer.account_id(), &msg.clone().into())
+            .await
+            .unwrap();
+        let authorization: String = AccessKeyAuthorization {
+            msg,
+            via: AccessKeySchema::Nep413 { callback_url: None },
+            access_key: PublicKey::from_kit(signed.public_key).unwrap(),
+            signature: Signature::from_kit(signed.signature).unwrap(),
+        }
+        .into();
+
+        let resolver = RpcResolver::new(near.near().rpc().clone())
+            .await
+            .expect("failed to initialize RPC resolver")
+            // set explicitly, we're testing a top-level auth via FullAccessKey
+            .with_max_sub_authorizations(0)
+            .with_max_depth(0);
+
+        let resolved = resolver
+            .resolve_auth(signer.account_id(), &authorization)
+            .await
+            .expect("invalid authorization");
+
+        println!("{authorization}\n{} -> {resolved}", near.account_id());
+        assert_eq!(PAYLOAD, resolved, "resolved invalid payload");
+
+        let new_key = SecretKey::generate_ed25519();
+        let new_signer = InMemorySigner::universal(new_key.clone());
+        // check on other account
+        resolver
+            .resolve_auth(new_signer.account_id(), &authorization)
+            .await
+            .expect_err("authorization must be invalid only for non-signer accounts");
+
+        // fund & initialize an account
+        near.transaction(signer.account_id())
+            .add_action(Action::transfer(NearToken::from_near(10)))
+            .add_action(Action::universal_state_init(
+                UniversalStateInit::V1(
+                    UniversalStateInitV1::default().with_access_key(signer.public_key()),
+                ),
+                NearToken::ZERO,
+            ))
+            .wait_until::<Final>()
+            .await
+            .unwrap()
+            .checked()
+            .unwrap();
+        // rotate key on the same account
+        near.near()
+            .with_signer(signer.clone())
+            .transaction(signer.account_id())
+            .add_action(Action::add_full_access_key(new_key.public_key()))
+            .add_action(Action::delete_key(signer.public_key()))
+            .wait_until::<Final>() // wait for finalization
+            .await
+            .unwrap()
+            .checked()
+            .unwrap();
+
+        resolver
+            .resolve_auth(signer.account_id(), &authorization)
+            .await
+            .expect_err("old authorization must be invalid after key rotation");
+    }
+
+    #[tokio::test]
+    async fn implicit_two_access_keys() {
+        const PAYLOAD: &str = "Hello, Near!";
+
+        let sandbox = Sandbox::builder().fresh().await.unwrap();
+        let near = sandbox.root_account();
+
+        let sk1 = SecretKey::generate_ed25519();
+        let sk2 = SecretKey::generate_ed25519();
+        let state_init = UniversalStateInit::V1(
+            UniversalStateInitV1::default()
+                .with_access_key(sk1.public_key())
+                .with_access_key(sk2.public_key()),
+        );
+
+        let signer = InMemorySigner::new(
+            state_init.derive_account_id(),
+            // sign messages with sk1
+            sk1,
+        );
+
+        let msg = OffchainMessage {
+            chain_id: near.near().chain_id().to_string(),
+            signer_id: signer.account_id().clone(),
+            path: vec![],
+            timestamp: Timestamp::now() - Duration::from_mins(1),
+            payload: PAYLOAD.to_string(),
+        };
+
+        let signed = signer
+            .key()
+            .sign_nep413(signer.account_id(), &msg.clone().into())
+            .await
+            .unwrap();
+        let authorization: String = AccessKeyAuthorization {
+            msg,
+            via: AccessKeySchema::Nep413 { callback_url: None },
+            access_key: PublicKey::from_kit(signed.public_key).unwrap(),
+            signature: Signature::from_kit(signed.signature).unwrap(),
+        }
+        .into();
+
+        let resolver = RpcResolver::new(near.near().rpc().clone())
+            .await
+            .expect("failed to initialize RPC resolver")
+            // set explicitly, we're testing a top-level auth via FullAccessKey
+            .with_max_sub_authorizations(0)
+            .with_max_depth(0)
+            .with_state_init(&state_init);
+
+        let resolved = resolver
+            .resolve_auth(signer.account_id(), &authorization)
+            .await
+            .expect("invalid authorization");
+
+        println!("{authorization}\n{} -> {resolved}", near.account_id());
+        assert_eq!(PAYLOAD, resolved, "resolved invalid payload");
+
+        let new_key = SecretKey::generate_ed25519();
+        let new_signer = InMemorySigner::universal(new_key.clone());
+        // check on other account
+        resolver
+            .resolve_auth(new_signer.account_id(), &authorization)
+            .await
+            .expect_err("authorization must be invalid only for non-signer accounts");
+
+        // fund & initialize an account
+        near.transaction(signer.account_id())
+            .add_action(Action::transfer(NearToken::from_near(10)))
+            .add_action(Action::universal_state_init(state_init, NearToken::ZERO))
+            .wait_until::<Final>()
+            .await
+            .unwrap()
+            .checked()
+            .unwrap();
+        // rotate key on the same account
+        near.near()
+            .with_signer(signer.clone())
+            .transaction(signer.account_id())
+            .add_action(Action::add_full_access_key(new_key.public_key()))
+            .add_action(Action::delete_key(signer.public_key()))
+            .wait_until::<Final>() // wait for finalization
+            .await
+            .unwrap()
+            .checked()
+            .unwrap();
+
+        resolver
+            .resolve_auth(signer.account_id(), &authorization)
             .await
             .expect_err("old authorization must be invalid after key rotation");
     }

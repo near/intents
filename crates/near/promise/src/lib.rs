@@ -286,10 +286,7 @@ mod tests {
     )]
     #[case::state_init(
         NearPromise::state_init(
-            UniversalStateInitV1 {
-                code: Some(GLOBAL_ID.to_owned().into()),
-                ..Default::default()
-            },
+            UniversalStateInitV1::default().with_code(GLOBAL_ID.to_owned()),
             NearToken::from_near(1),
         )
             .refund_to(REFUND_TO)

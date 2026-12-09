@@ -253,10 +253,10 @@ async fn admin_call_accepts_only_allowed_actions(
         [
             NearPromise::new(receiver.account_id()).add_action(NearAction::UniversalStateInit(
                 UniversalStateInitAction {
-                    state_init: UniversalStateInit::V1(UniversalStateInitV1 {
-                        code: Some(env.defuse.contract_id().to_owned().into()),
-                        ..Default::default()
-                    })
+                    state_init: UniversalStateInit::V1(
+                        UniversalStateInitV1::default()
+                            .with_code(env.defuse.contract_id().to_owned()),
+                    )
                     .to_raw(),
                     deposit: NearToken::from_yoctonear(0),
                 },

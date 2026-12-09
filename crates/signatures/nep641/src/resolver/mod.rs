@@ -6,8 +6,6 @@ mod error;
 
 use std::collections::HashMap;
 
-pub use self::{access_keys::*, contract::*, error::*};
-
 use futures::{
     join,
     stream::{FuturesUnordered, TryStreamExt},
@@ -23,6 +21,8 @@ use tracing::{Span, field, instrument, record_all};
 
 use crate::AuthorizationResolution;
 
+pub use self::{access_keys::*, contract::*, error::*};
+
 /// RPC resolver for NEP-641 offchain authorizations.
 #[derive(Debug, Clone)]
 pub struct RpcResolver {
@@ -37,7 +37,7 @@ pub struct RpcResolver {
     /// Maximum allowed depth of sub-authorization branches.
     max_depth: usize,
 
-    /// Initialization states for not-yet-existing accounts
+    /// Initialization states for maybe-uninitialized accounts
     state_inits: HashMap<AccountId, RawStateInit>,
 }
 
@@ -73,15 +73,6 @@ impl RpcResolver {
         self
     }
 
-    // TODO: uncomment when RPC adds "pre-init" support for view-calls
-    // #[inline]
-    // pub fn with_state_init(mut self, state_init: impl Into<StateInit>) -> Self {
-    //     let state_init = state_init.into();
-    //     self.state_inits.insert(state_init.derive_account_id(), state_init);
-    //     self
-    // }
-
-    #[allow(clippy::doc_markdown)]
     /// Set an upper limit for total number of sub-authorizations for a single top-level one.
     ///
     /// By default, this value is set to zero, so that only top-level authorizations are allowed
@@ -97,7 +88,6 @@ impl RpcResolver {
         self
     }
 
-    #[allow(clippy::doc_markdown)]
     /// Set an upper limit for maximum depth of sub-authorization branches.
     ///
     /// By default, this value is set to zero, so that only top-level authorizations are allowed
@@ -154,7 +144,6 @@ impl RpcResolver {
         self.chain_id.as_str()
     }
 
-    #[allow(clippy::doc_markdown)]
     /// Resolve a payload from top-level authorization according to NEP-641.
     ///
     /// This method recursively resolves given top-level authorization and all returned pending
@@ -173,7 +162,12 @@ impl RpcResolver {
     /// [NEP-413](https://github.com/near/NEPs/blob/master/neps/nep-0413.md), authorizes the signed
     /// payload without pending sub-authorizations, and takes precedence over contract resolution.
     ///
-    // TODO: # Not yet initialized accounts
+    /// # Uninitialized Implicit AccountIds
+    ///
+    /// An authorization (on any level) can be resolved against an implicit account that doesn't
+    /// exist on-chain or has not been initialized yet if its initialization state is
+    /// [known](Self::with_state_init) or can be derived from an [access-key](#full-access-keys).
+    ///
     /// # Block reference
     ///
     /// **All** authorizations are resolved against the same block hash to enforce consistent

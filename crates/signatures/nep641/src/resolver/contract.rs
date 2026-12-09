@@ -31,6 +31,7 @@ impl RpcResolver {
                     authorization,
                 })
                 .expect("JSON: serialization failed"),
+                // provide state init, if known
                 self.state_inits
                     .get(account_id)
                     .cloned()

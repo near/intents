@@ -4,10 +4,10 @@ use near_kit::{
     protocol::{Action, GlobalContractId, UniversalStateInit, UniversalStateInitV1},
 };
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 pub trait DeployUniversalAccountExt {
-    /// Deploy a new global contract instance via `StateInit`.
+    /// Deploy a new global contract instance via `UniversalStateInit`.
     async fn deploy_universal_account(
         &self,
         global_contract_id: GlobalContractId,
@@ -23,11 +23,11 @@ impl DeployUniversalAccountExt for SigningNear {
         state: impl Into<BTreeMap<Vec<u8>, Vec<u8>>>,
         deposit: NearToken,
     ) -> Result<AccountId> {
-        let si = UniversalStateInit::V1(UniversalStateInitV1 {
-            code: Some(global_contract_id),
-            data: state.into(),
-            access_keys: BTreeSet::new(),
-        })
+        let si = UniversalStateInit::V1(
+            UniversalStateInitV1::default()
+                .with_code(global_contract_id)
+                .with_data(state.into()),
+        )
         .to_raw();
 
         let account_id = si.derive_account_id_unchecked();

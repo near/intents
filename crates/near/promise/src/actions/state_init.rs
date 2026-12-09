@@ -153,26 +153,22 @@ const _: () = {
 
 #[cfg(test)]
 mod tests {
-
-    use std::collections::BTreeSet;
-
-    use near_global_contracts::GlobalContractId;
+    use near_account_id::AccountId;
 
     use super::*;
 
     #[test]
     fn estimate_gas_zba() {
         let estimate = UniversalStateInitAction {
-            // TODO: use constructor
-            state_init: UniversalStateInit::V1(UniversalStateInitV1 {
-                code: Some(GlobalContractId::AccountId(
-                    "longlonglonglonglonglonglonglonglonglonglonglonglonglonglonglong"
-                        .parse()
-                        .unwrap(),
-                )),
-                data: (0..=16).map(|i| (vec![i], vec![])).collect(),
-                access_keys: BTreeSet::new(),
-            })
+            state_init: UniversalStateInit::V1(
+                UniversalStateInitV1::default()
+                    .with_code(
+                        "longlonglonglonglonglonglonglonglonglonglonglonglonglonglonglong"
+                            .parse::<AccountId>()
+                            .unwrap(),
+                    )
+                    .with_data((0..=16).map(|i| (vec![i], vec![]))),
+            )
             .to_raw(),
             deposit: NearToken::from_near(1),
         }
@@ -180,7 +176,7 @@ mod tests {
 
         assert!(
             estimate <= Gas::from_tgas(15),
-            "DeterministicStateInit for deterministic account within ZBA limits should be no greater than 15 TGas",
+            "UniversalStateInit for an account within ZBA limits should be no greater than 15 TGas",
         );
     }
 }

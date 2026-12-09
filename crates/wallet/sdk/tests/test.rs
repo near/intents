@@ -205,6 +205,7 @@ async fn w_resolve_auth(
         .expect("failed to sign");
 
     let resolved = resolver
+        .with_state_init(wallet.state_init())
         .resolve_auth(wallet.account_id(), &authorization)
         .await
         .expect("invalid authorization");
@@ -252,9 +253,10 @@ async fn extension(
     .collect::<Vec<_>>()
     .await;
 
-    // initialize all wallets
+    // initialize all wallets except for the fist one
     wallets
         .iter()
+        .skip(1) // skip the real account ID
         .map(Wallet::initialize)
         .collect::<FuturesUnordered<_>>()
         .try_collect::<()>()
