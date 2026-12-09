@@ -27,7 +27,7 @@ use rstest::rstest;
 // TODO: remove when into_fn_call_action is added to CallBuilder
 pub fn into_fn_call_action(call: impl Into<KitFunctionCall>) -> NearAction {
     let action = FunctionCallAction::try_from(call.into()).unwrap();
-    NearAction::FunctionCall(FunctionCall::from(action).unused_gas_weight(0))
+    NearAction::FunctionCall(FunctionCall::from(action))
 }
 
 #[rstest]
@@ -295,7 +295,6 @@ async fn admin_call_refunds_failed_deposit_to_contract(
             args: b"{}".to_vec(),
             deposit,
             gas: NearGas::from_tgas(10),
-            gas_weight: 0,
         })),
     ];
 

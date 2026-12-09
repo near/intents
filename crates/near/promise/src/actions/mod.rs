@@ -112,7 +112,8 @@ const _: () = {
                     a.args,
                     a.deposit,
                     a.gas,
-                    GasWeight(a.gas_weight),
+                    // do not distribute unused gas to outgoing promises
+                    GasWeight(0),
                 ),
                 Self::Transfer(a) => p.transfer(a.amount),
                 Self::UniversalStateInit(a) => p.universal_state_init(a.state_init, a.deposit),

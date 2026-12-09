@@ -38,44 +38,20 @@ pub struct FunctionCall {
     )]
     pub deposit: NearToken,
 
-    /// _Minimum_ amount of gas to be allocated for this function call.
-    ///
-    /// Unused gas will be distributed between all outgoing function calls
-    /// created during caller's execution according to their
-    /// [`gas_weight`](field@Self::gas_weight)s.
-    ///
-    /// Zero `gas` means that only unused gas will be distributed to this
-    /// function call according to its [`gas_weight`](field@Self::gas_weight).
+    /// _Exact_ amount of gas to be allocated for this function call.
+    /// Callers MUST calculate exact minimum gas needed, since unused gas is not distributed here.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Gas::is_zero")
     )]
     pub gas: Gas,
-
-    // TODO: remove it at all?
-    /// Weight for unused gas distribution.
-    ///
-    /// Zero `weight` means that no unused gas will be distributed to this
-    /// function call, i.e. only exact [`gas`](field@Self::gas) will be
-    /// allocated.
-    #[cfg_attr(
-        feature = "serde",
-        serde_as(as = "::serde_with::DisplayFromStr"),
-        serde(
-            default = "default_gas_weight",
-            skip_serializing_if = "is_default_gas_weight"
-        )
-    )]
-    pub gas_weight: u64,
 }
 
 impl FunctionCall {
     /// Call a function with given name.
     ///
-    /// NOTE: By default, at least `50 Tgas` will be allocated to this
-    /// function call. See [`.gas()`](method@Self::gas) and
-    /// [`.unused_gas_weight()`](method@Self::unused_gas_weight) methods
-    /// for more info.
+    /// NOTE: By default, `50 Tgas` will be allocated to this function call.
+    /// Use [`.gas()`](method@Self::gas) to set a custom one.
     ///
     /// # Examples
     ///
@@ -87,7 +63,6 @@ impl FunctionCall {
     /// assert!(f.args.is_empty(), "empty args");
     /// assert!(f.deposit.is_zero(), "zero deposit");
     /// assert_eq!(f.gas, Gas::from_tgas(50));
-    /// assert_eq!(f.gas_weight, 1);
     /// ```
     #[inline]
     pub fn name(function_name: impl Into<String>) -> Self {
@@ -98,7 +73,6 @@ impl FunctionCall {
             args: Vec::new(),
             deposit: NearToken::ZERO,
             gas: DEFAULT_GAS,
-            gas_weight: default_gas_weight(),
         }
     }
 
@@ -167,44 +141,24 @@ impl FunctionCall {
         self
     }
 
-    /// Set a _minimum_ amount of gas to be allocated for this function call.
-    /// See [`gas`](field@Self::gas)
-    #[inline]
-    pub const fn gas(mut self, gas: Gas) -> Self {
-        self.gas = gas;
-        self
-    }
-
-    /// Set unused gas weight for this function call.
-    ///
-    /// By default, gas weight of `1` is used.
-    #[inline]
-    pub const fn unused_gas_weight(mut self, gas_weight: u64) -> Self {
-        self.gas_weight = gas_weight;
-        self
-    }
-
-    #[allow(clippy::doc_link_code)]
-    /// Set an _exact_ amount of gas to be allocated for this function call.
-    ///
-    /// This is identical to
-    /// [`.gas(gas)`](method@Self::gas)[`.unused_gas_weight(0)`](method@Self::unused_gas_weight).
+    /// Set an _exact_ amount of [gas](field@Self::gas) to be allocated for this function call.
     ///
     /// # Examples
     ///
     /// ```rust
     /// # use defuse_near_promise::{Gas, actions::FunctionCall};
     /// let f = FunctionCall::name("foo")
-    ///     .gas_exact(Gas::from_tgas(15));
+    ///     .gas(Gas::from_tgas(15));
     ///
     /// assert_eq!(f.gas, Gas::from_tgas(15));
-    /// assert_eq!(f.gas_weight, 0);
     /// ```
     #[inline]
-    pub const fn gas_exact(self, gas: Gas) -> Self {
-        self.gas(gas).unused_gas_weight(0)
+    pub const fn gas(mut self, gas: Gas) -> Self {
+        self.gas = gas;
+        self
     }
 
+    #[cfg(feature = "borsh")] // some actions require borsh, so this code would be dead without it
     #[inline]
     pub(crate) fn estimate_gas(&self) -> Gas {
         const FUNCTION_CALL_BASE: Gas = Gas::from_ggas(1500);
@@ -252,22 +206,10 @@ impl From<Cow<'_, str>> for FunctionCall {
     }
 }
 
-const fn default_gas_weight() -> u64 {
-    1
-}
-
-#[cfg(feature = "serde")]
-#[allow(clippy::trivially_copy_pass_by_ref)]
-const fn is_default_gas_weight(gas_weight: &u64) -> bool {
-    *gas_weight == default_gas_weight()
-}
-
 #[cfg(feature = "near-kit")]
 const _: () = {
     use near_kit_primitives::protocol::FunctionCallAction;
 
-    /// [`FunctionCallAction`] has no gas weight: its `gas` is exact, so zero
-    /// [`gas_weight`](field@FunctionCall::gas_weight) is used.
     impl From<FunctionCallAction> for FunctionCall {
         #[inline]
         fn from(value: FunctionCallAction) -> Self {
@@ -276,7 +218,6 @@ const _: () = {
                 args: value.args,
                 deposit: value.deposit,
                 gas: value.gas,
-                gas_weight: 0,
             }
         }
     }

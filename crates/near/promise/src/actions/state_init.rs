@@ -72,29 +72,26 @@ impl UniversalStateInitAction {
                 STATE_INIT_PER_RAW_BYTE
                     .saturating_mul(self.state_init.0.len().try_into().unwrap_or(u64::MAX)),
             )
-            .saturating_add(
-                // TODO: verify canonical?...
-                match UniversalStateInit::try_from(&self.state_init) {
-                    Ok(UniversalStateInit::V1(state_init)) => STATE_INIT_PER_STOAGE_ENTRY
-                        .saturating_mul(state_init.data.len().try_into().unwrap_or(u64::MAX))
-                        .saturating_add(STATE_INIT_PER_ACCESS_KEY.saturating_mul(
-                            state_init.access_keys.len().try_into().unwrap_or(u64::MAX),
-                        )),
-                    Err(_) => {
-                        // If borsh deserialization has failed, then it can mean one of two things:
-                        // * either this state_init is invalid - it will fail on-chain anyway;
-                        // * or it (or one of its access keys) is of a newer version that this crate
-                        //   version doesn't yet support.
-                        //
-                        // In case of the latter, we assume that the newer state init version still
-                        // has `data` field with key/value storage entries and that they're charged
-                        // at the same price. If so, then here we assume the most common case when
-                        // there was only a single entry or a single access key (they cost
-                        // approximately the same).
-                        STATE_INIT_PER_STOAGE_ENTRY // assume a single entry / access key
-                    }
-                },
-            )
+            .saturating_add(match UniversalStateInit::try_from(&self.state_init) {
+                Ok(UniversalStateInit::V1(state_init)) => STATE_INIT_PER_STOAGE_ENTRY
+                    .saturating_mul(state_init.data.len().try_into().unwrap_or(u64::MAX))
+                    .saturating_add(STATE_INIT_PER_ACCESS_KEY.saturating_mul(
+                        state_init.access_keys.len().try_into().unwrap_or(u64::MAX),
+                    )),
+                Err(_) => {
+                    // If borsh deserialization has failed, then it can mean one of two things:
+                    // * either this state_init is invalid - it will fail on-chain anyway;
+                    // * or it (or one of its access keys) is of a newer version that this crate
+                    //   version doesn't yet support.
+                    //
+                    // In case of the latter, we assume that the newer state init version still
+                    // has `data` field with key/value storage entries and that they're charged
+                    // at the same price. If so, then here we assume the most common case when
+                    // there was only a single entry or a single access key (they cost
+                    // approximately the same).
+                    STATE_INIT_PER_STOAGE_ENTRY // assume a single entry / access key
+                }
+            })
     }
 }
 
