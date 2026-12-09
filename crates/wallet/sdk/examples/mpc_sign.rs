@@ -1,4 +1,4 @@
-use defuse_wallet_ed25519::{WalletEd25519, WalletEd25519Signer, crypto::ed25519::ed25519_dalek};
+use defuse_wallet_ed25519::{WalletEd25519, crypto::ed25519::ed25519_dalek};
 use defuse_wallet_sdk::{
     AccountId, AccountIdRef, Wallet,
     mpc::kdf::{
@@ -27,12 +27,9 @@ async fn main() -> anyhow::Result<()> {
 
     // 0. Generate a keypair and Build a wallet
     let signer = ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng));
-    let wallet = Wallet::<WalletEd25519>::new(
-        WALLET_GLOBAL_CONTRACT_ID.to_owned(),
-        WalletEd25519Signer(signer),
-    )
-    .with_client(&near)
-    .with_relayer(near);
+    let wallet = Wallet::new::<WalletEd25519>(WALLET_GLOBAL_CONTRACT_ID.to_owned(), signer)
+        .with_client(&near)
+        .with_relayer(near);
 
     println!("wallet account ID: {}", wallet.account_id());
 

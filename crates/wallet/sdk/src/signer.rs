@@ -1,6 +1,7 @@
 use std::{
     error::Error as StdError,
     fmt::{Debug, Display},
+    marker::PhantomData,
     sync::Arc,
 };
 
@@ -35,51 +36,43 @@ pub trait WalletSigner<S: SignatureSchema>: Sync {
 
 #[allow(clippy::redundant_pub_crate)]
 #[async_trait]
-pub(crate) trait DynWalletSigner<S: SignatureSchema>: Send + Sync {
-    fn dyn_public_key(&self) -> S::PublicKey; // TODO: String?...
+pub(crate) trait DynWalletSigner: Send + Sync {
+    async fn sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Proof>;
+    async fn sign_offchain_msg(&self, msg: &OffchainMessage) -> anyhow::Result<Proof>;
+}
 
-    async fn dyn_sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Proof>;
+#[allow(clippy::redundant_pub_crate)]
+pub(crate) struct SchemaWalletSigner<SS: SignatureSchema, S: WalletSigner<SS>> {
+    signer: S,
+    _schema: PhantomData<fn() -> SS>,
+}
 
-    async fn dyn_sign_offchain_msg(&self, msg: &OffchainMessage) -> anyhow::Result<Proof>;
+impl<SS, S> SchemaWalletSigner<SS, S>
+where
+    SS: SignatureSchema,
+    S: WalletSigner<SS>,
+{
+    #[inline]
+    pub const fn new(signer: S) -> Self {
+        Self {
+            signer,
+            _schema: PhantomData,
+        }
+    }
 }
 
 #[async_trait]
-impl<SS, S> DynWalletSigner<SS> for S
+impl<SS, S> DynWalletSigner for SchemaWalletSigner<SS, S>
 where
     SS: SignatureSchema,
     S: WalletSigner<SS>,
     S::Error: StdError + Send + Sync + 'static,
 {
-    #[inline]
-    fn dyn_public_key(&self) -> SS::PublicKey {
-        self.public_key()
+    async fn sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Proof> {
+        self.signer.sign_request_msg(msg).await.map_err(Into::into)
     }
 
-    async fn dyn_sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Proof> {
-        self.sign_request_msg(msg).await.map_err(Into::into)
-    }
-
-    async fn dyn_sign_offchain_msg(&self, msg: &OffchainMessage) -> anyhow::Result<Proof> {
-        self.sign_offchain_msg(msg).await.map_err(Into::into)
-    }
-}
-
-impl<S> WalletSigner<S> for dyn DynWalletSigner<S> + '_
-where
-    S: SignatureSchema,
-{
-    type Error = anyhow::Error;
-
-    #[inline]
-    fn public_key(&self) -> S::PublicKey {
-        self.dyn_public_key()
-    }
-
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
-        self.dyn_sign_request_msg(msg).await
-    }
-
-    async fn sign_offchain_msg(&self, msg: &OffchainMessage) -> Result<Proof, Self::Error> {
-        self.dyn_sign_offchain_msg(msg).await
+    async fn sign_offchain_msg(&self, msg: &OffchainMessage) -> anyhow::Result<Proof> {
+        self.signer.sign_offchain_msg(msg).await.map_err(Into::into)
     }
 }

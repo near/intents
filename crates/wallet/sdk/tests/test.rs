@@ -4,8 +4,8 @@ use std::{env, fs, path::Path, sync::LazyLock};
 
 use defuse_nep641::{JsonPayload, resolver::RpcResolver};
 use defuse_wallet::{NearPromise, Request, WalletOp, actions::FunctionCall};
-use defuse_wallet_ed25519::{WalletEd25519, WalletEd25519Signer, crypto::ed25519::ed25519_dalek};
-use defuse_wallet_sdk::{Gas, NearToken, WalletBuilder, client::WalletContract};
+use defuse_wallet_ed25519::{WalletEd25519Signer, crypto::ed25519::ed25519_dalek};
+use defuse_wallet_sdk::{Gas, NearToken, Wallet, WalletBuilder, client::WalletContract};
 use futures::{
     FutureExt, StreamExt, TryStreamExt, future,
     stream::{self, FuturesUnordered},
@@ -23,8 +23,6 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 use tracing_subscriber::EnvFilter;
-
-type Wallet = defuse_wallet_sdk::Wallet<WalletEd25519>;
 
 #[rstest]
 #[tokio::test]

@@ -1,6 +1,6 @@
 use defuse_crypto::{
     Signer,
-    ed25519::{Ed25519, Ed25519PublicKey, Ed25519Signature},
+    ed25519::{Ed25519, Ed25519PublicKey, Ed25519Signature, ed25519_dalek},
 };
 use defuse_wallet_sdk::{Proof, RequestMessage, WalletSigner};
 
@@ -12,7 +12,7 @@ use crate::WalletEd25519;
 ///
 /// ```rust
 /// # use defuse_wallet_ed25519::crypto::ed25519::ed25519_dalek;
-/// use defuse_wallet_ed25519::{WalletEd25519, WalletEd25519Signer};
+/// use defuse_wallet_ed25519::WalletEd25519Signer;
 /// use defuse_wallet_sdk::{Request, SignatureSchema, Wallet};
 /// # use defuse_wallet_sdk::GlobalContractId;
 /// # use hex_literal::hex;
@@ -23,7 +23,7 @@ use crate::WalletEd25519;
 ///
 /// # tokio_test::block_on(async {
 /// let signer = ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng));
-/// let wallet = Wallet::<WalletEd25519>::new(
+/// let wallet = Wallet::new(
 ///     GLOBAL_CONTRACT_ID,
 ///     WalletEd25519Signer(signer),
 /// );
@@ -70,6 +70,26 @@ where
         msg: &defuse_wallet::offchain::OffchainMessage,
     ) -> Result<Proof, Self::Error> {
         self.sign_hash(&msg.hash()).await
+    }
+}
+
+impl WalletSigner<WalletEd25519> for ed25519_dalek::SigningKey {
+    type Error = <Self as Signer<Ed25519>>::Error;
+
+    #[inline]
+    fn public_key(&self) -> Ed25519PublicKey {
+        WalletEd25519Signer(self).public_key()
+    }
+
+    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
+        WalletEd25519Signer(self).sign_hash(&msg.hash()).await
+    }
+
+    async fn sign_offchain_msg(
+        &self,
+        msg: &defuse_wallet::offchain::OffchainMessage,
+    ) -> Result<Proof, Self::Error> {
+        WalletEd25519Signer(self).sign_hash(&msg.hash()).await
     }
 }
 
