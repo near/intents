@@ -107,7 +107,7 @@ impl WalletBuilder {
     /// this [`SignatureSchema`].
     ///
     /// NOTE: this itself does **not** create an account on NEAR. See
-    /// [`.deterministic_state_init()`](Wallet::deterministic_state_init).
+    /// [`.state_init()`](Wallet::state_init).
     pub fn build<S, SS>(self, code: impl Into<GlobalContractId>, signer: SS) -> Wallet<S>
     where
         S: SignatureSchema,
@@ -143,6 +143,7 @@ impl WalletBuilder {
     }
 }
 
+// TODO: get rid of `S` type param
 /// Handle to a wallet contract implementing a specific [`SignatureSchema`].
 ///
 /// # Examples
@@ -374,10 +375,11 @@ where
         self.as_extension_chain.as_slice()
     }
 
+    // TODO: make it optional?
     /// Get initialization state for [real account ID](Self::real_account_id) of this wallet.
     ///
     /// > A first transaction to the wallet's [real account id](Self::real_account_id) needs to
-    /// > include `DeterministicStateInit` action in order to initialize the contract before
+    /// > include `UniversalStateInit` action in order to initialize the contract before
     /// > calling methods on it.
     ///
     /// This is handled automatically when [sending](Self::sign_and_send) signed on-chain messages.
@@ -415,7 +417,7 @@ where
     /// [real account ID](Self::real_account_id) of this wallet.
     ///
     /// NOTE: The wallet account itself might **not** be initialized yet. See
-    /// [`.deterministic_state_init()`](Wallet::deterministic_state_init).
+    /// [`.state_init()`](Wallet::state_init).
     #[cfg_attr(feature = "tracing", instrument(skip_all, fields(
         account_id = %self.account_id(),
         // TODO: msg.pay_for_gas?

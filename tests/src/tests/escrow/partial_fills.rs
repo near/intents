@@ -129,6 +129,7 @@ async fn partial_fills(#[future(awt)] env: Env) {
                 .transfer_call(
                     env.verifier.contract_id().clone(),
                     amount,
+                    None,
                     serde_json::to_string(
                         &DepositMessage::new(escrow_id.clone()).with_action(DepositAction::Notify(
                             NotifyOnTransfer::new(
@@ -176,6 +177,7 @@ async fn partial_fills(#[future(awt)] env: Env) {
                 .transfer_call(
                     env.verifier.contract_id().clone(),
                     amount,
+                    None,
                     serde_json::to_string(
                         &DepositMessage::new(escrow_id.clone()).with_action(DepositAction::Notify(
                             NotifyOnTransfer::new(
