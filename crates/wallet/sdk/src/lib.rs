@@ -15,18 +15,11 @@ pub use self::signer::*;
 
 pub use defuse_wallet::*;
 
-use std::{
-    collections::BTreeSet,
-    error::Error as StdError,
-    iter, mem,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{collections::BTreeSet, error::Error as StdError, iter, mem, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result};
 use borsh::BorshSerialize;
 use impl_tools::autoimpl;
-use rand::{make_rng, rngs::SmallRng};
 #[cfg(feature = "tracing")]
 use tracing::{Span, instrument, record_all};
 
@@ -170,7 +163,7 @@ pub struct Wallet {
     /// Fixed _maximum_ timeout for [`RequestMessage`]s.
     timeout: Duration,
     /// Semi-sequential nonces
-    nonces: Arc<Mutex<ConcurrentNonces<SmallRng>>>,
+    nonces: Arc<ConcurrentNonces>,
 
     /// Signer
     signer: Arc<dyn DynWalletSigner>,
@@ -221,7 +214,7 @@ impl Wallet {
             state_init: None,
             as_extension_chain: Vec::new(),
             timeout: DEFAULT_TIMEOUT,
-            nonces: Arc::new(Mutex::new(ConcurrentNonces::new(make_rng()))),
+            nonces: Arc::new(ConcurrentNonces::new()),
             chain_id: MAINNET.to_string(),
             signer: Arc::new(SchemaWalletSigner::new(signer)),
             #[cfg(feature = "near-kit")]
@@ -260,7 +253,7 @@ impl Wallet {
         let old_chain_id = mem::replace(&mut self.chain_id, chain_id.into());
         if self.chain_id != old_chain_id {
             // same wallet instances on different chains keep track of their own nonces
-            self.nonces = Arc::new(Mutex::new(ConcurrentNonces::new(make_rng())));
+            self.nonces = Arc::new(ConcurrentNonces::new());
 
             #[cfg(feature = "mpc")]
             {
@@ -479,7 +472,7 @@ impl Wallet {
             chain_id: self.chain_id.clone(),
             // signer is the real account ID
             signer_id: self.real_account_id().clone(),
-            nonce: self.nonces.lock().unwrap().next(),
+            nonce: self.nonces.next(),
             // Set `created_at` slightly before the actual time of signing,
             // so it doesn't fail on-chain if arrives too fast.
             created_at: Timestamp::now() - BLOCKCHAIN_LAG.min(self.timeout() / 5),
@@ -575,7 +568,7 @@ impl Wallet {
     /// Reseed the nonces and invalidate the current block. Use it in case of a collision.
     #[inline]
     pub fn reseed_nonces(&self) {
-        *self.nonces.lock().unwrap() = ConcurrentNonces::new(make_rng());
+        self.nonces.reseed();
     }
 }
 
