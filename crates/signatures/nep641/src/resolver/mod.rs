@@ -322,7 +322,12 @@ impl RpcResolver {
             span: {
                 let span = Span::current();
                 // update `at_block.hash` and `at_block.height` with resolved block
-                record_all!(span, at_block.hash = %res.block_hash, at_block.height = res.block_height);
+                if !matches!(block, BlockReference::Hash(_)) {
+                    record_all!(span, at_block.hash = %res.block_hash);
+                }
+                if !matches!(block, BlockReference::Height(_)) {
+                    record_all!(span, at_block.height = res.block_height);
+                }
                 tracing::debug!(
                     payload = res.res.payload,
                     sub_authorizations = res.res.pending.len(),

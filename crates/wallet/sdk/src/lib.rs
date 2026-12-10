@@ -514,22 +514,13 @@ impl Wallet {
         payload: impl Into<String>,
         path: impl IntoIterator<Item = AccountId>,
     ) -> Result<String> {
-        let msg = OffchainMessage {
-            chain_id: self.chain_id().clone(),
-            // signer is the real account ID
-            signer_id: self.real_account_id().clone(),
+        let msg = OffchainMessage::new(self.real_account_id(), payload)
+            .with_chain_id(self.chain_id())
             // path to the top-level resolver
-            path: self
-                .as_extension_chain()
-                .iter()
-                .cloned()
-                .chain(path)
-                .collect(),
-            // Set `timestamp` slightly before the actual time of signing,
+            .via_resolvers(self.as_extension_chain().iter().cloned().chain(path))
+            // set `timestamp` slightly before the actual time of signing,
             // so it doesn't fail if gets resolved too fast.
-            timestamp: Timestamp::now() - BLOCKCHAIN_LAG,
-            payload: payload.into(),
-        };
+            .with_lag_behind(BLOCKCHAIN_LAG);
         #[cfg(feature = "tracing")]
         record_all!(
             Span::current(),

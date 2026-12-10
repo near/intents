@@ -1,13 +1,8 @@
 use futures::join;
-use near_account_id::AccountId;
+use near_account_id::{AccountId, AccountIdRef};
 use near_digest::{Digest, sha3::Keccak256};
 use near_global_contracts::{PublicKeyHandle, UniversalStateInit, UniversalStateInitV1};
-use near_kit::{
-    AccountIdRef,
-    rpc::{AccessKeyPermissionView, BlockReference, RpcError},
-};
-#[cfg(feature = "tracing")]
-use tracing::instrument;
+use near_kit::rpc::{AccessKeyPermissionView, BlockReference, RpcError};
 
 use crate::{
     AuthorizationResolution,
@@ -19,7 +14,7 @@ impl RpcResolver {
     /// Try to resolve a single authorization via `FullAccessKey`
     #[cfg_attr(
         feature = "tracing",
-        instrument(level = "DEBUG", skip_all, err(level = "TRACE"))
+        ::tracing::instrument(level = "DEBUG", skip_all, err(level = "TRACE"))
     )]
     pub(super) async fn resolve_access_key(
         &self,
@@ -195,7 +190,6 @@ pub enum AccessKeyError {
 mod tests {
     use std::time::Duration;
 
-    use defuse_time::Timestamp;
     use near_kit::{
         NearToken,
         protocol::Action,
@@ -211,20 +205,16 @@ mod tests {
 
     use super::*;
 
+    const PAYLOAD: &str = "Hello, Near!";
+
     #[tokio::test]
     async fn full_access_key() {
-        const PAYLOAD: &str = "Hello, Near!";
-
         let sandbox = Sandbox::builder().fresh().await.unwrap();
         let near = sandbox.root_account();
 
-        let msg = OffchainMessage {
-            chain_id: near.near().chain_id().to_string(),
-            signer_id: near.account_id().clone(),
-            path: vec![],
-            timestamp: Timestamp::now() - Duration::from_mins(1),
-            payload: PAYLOAD.to_string(),
-        };
+        let msg = OffchainMessage::new(near.account_id(), PAYLOAD)
+            .with_chain_id(near.near().chain_id())
+            .with_lag_behind(Duration::from_mins(1));
 
         let signed = near
             .signer()
@@ -281,20 +271,14 @@ mod tests {
 
     #[tokio::test]
     async fn implicit() {
-        const PAYLOAD: &str = "Hello, Near!";
-
         let sandbox = Sandbox::builder().fresh().await.unwrap();
         let near = sandbox.root_account();
 
         let signer = InMemorySigner::universal(SecretKey::generate_ed25519());
 
-        let msg = OffchainMessage {
-            chain_id: near.near().chain_id().to_string(),
-            signer_id: signer.account_id().clone(),
-            path: vec![],
-            timestamp: Timestamp::now() - Duration::from_mins(1),
-            payload: PAYLOAD.to_string(),
-        };
+        let msg = OffchainMessage::new(signer.account_id(), PAYLOAD)
+            .with_chain_id(near.near().chain_id())
+            .with_lag_behind(Duration::from_mins(1));
 
         let signed = signer
             .key()
@@ -321,7 +305,7 @@ mod tests {
             .await
             .expect("invalid authorization");
 
-        println!("{authorization}\n{} -> {resolved}", near.account_id());
+        println!("{authorization}\n{} -> {resolved}", signer.account_id());
         assert_eq!(PAYLOAD, resolved, "resolved invalid payload");
 
         let new_key = SecretKey::generate_ed25519();
@@ -366,8 +350,6 @@ mod tests {
 
     #[tokio::test]
     async fn implicit_two_access_keys() {
-        const PAYLOAD: &str = "Hello, Near!";
-
         let sandbox = Sandbox::builder().fresh().await.unwrap();
         let near = sandbox.root_account();
 
@@ -385,13 +367,9 @@ mod tests {
             sk1,
         );
 
-        let msg = OffchainMessage {
-            chain_id: near.near().chain_id().to_string(),
-            signer_id: signer.account_id().clone(),
-            path: vec![],
-            timestamp: Timestamp::now() - Duration::from_mins(1),
-            payload: PAYLOAD.to_string(),
-        };
+        let msg = OffchainMessage::new(signer.account_id(), PAYLOAD)
+            .with_chain_id(near.near().chain_id())
+            .with_lag_behind(Duration::from_mins(1));
 
         let signed = signer
             .key()
@@ -419,7 +397,7 @@ mod tests {
             .await
             .expect("invalid authorization");
 
-        println!("{authorization}\n{} -> {resolved}", near.account_id());
+        println!("{authorization}\n{} -> {resolved}", signer.account_id());
         assert_eq!(PAYLOAD, resolved, "resolved invalid payload");
 
         let new_key = SecretKey::generate_ed25519();
