@@ -149,7 +149,7 @@ near-token = "0.3.6"
 
 anyhow = "1"
 arbitrary = "1"
-arbitrary_with = "0.3.2"
+arbitrary_with = "0.3.3"
 array-util = "1"
 async-trait = "0.1.91"
 base64 = "0.22.1"
@@ -193,7 +193,7 @@ stellar-strkey = "0.0.18"
 strum = "0.28"
 thiserror = "2"
 time = { version = "0.3.54", default-features = false }
-tlb-ton = { version = "0.11", default-features = false }
+tlb-ton = { version = "0.11.1", default-features = false }
 tokio = { version = "1.53.1", default-features = false }
 tokio-test = "0.4.5"
 tokio-util = { version = "0.7", default-features = false }

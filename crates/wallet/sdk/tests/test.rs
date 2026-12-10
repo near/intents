@@ -44,7 +44,7 @@ async fn rotate(
                 .internal([WalletOp::AddExtension {
                     account_id: extension.real_account_id().clone(),
                 }])
-                .external([NearPromise::state_init(
+                .external([NearPromise::init(
                     extension.state_init().cloned().unwrap(),
                     NearToken::ZERO,
                 )

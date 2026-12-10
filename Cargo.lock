@@ -93,13 +93,13 @@ dependencies = [
 
 [[package]]
 name = "arbitrary_with"
-version = "0.3.2"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74a2d004901ecc62bd0e7aeec26f61a3497cd622c267ddb9d7fab8fc3cefa322"
+checksum = "7af7f50d2bb78c9e200382cdea026b6f77d779ab56321e21416b5e0eeb8cb752"
 dependencies = [
  "arbitrary",
  "array-util",
- "impl-tools 0.11.4",
+ "impl-tools 0.13.0",
  "rustversion",
 ]
 
@@ -2989,18 +2989,6 @@ dependencies = [
 
 [[package]]
 name = "impl-tools"
-version = "0.11.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ae314a99afb5821e2fda288387546d4a04aace674551e854e6216b892ec3208"
-dependencies = [
- "autocfg",
- "impl-tools-lib 0.11.4",
- "proc-macro-error2",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "impl-tools"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06c8567c75b167cdda5ecee024da9cc9581d41bd52460e2e0e768967972aeef1"
@@ -3021,18 +3009,6 @@ dependencies = [
  "impl-tools-lib 0.13.0",
  "proc-macro-error3",
  "syn 3.0.9",
-]
-
-[[package]]
-name = "impl-tools-lib"
-version = "0.11.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab699036df31c1f7d3561bfa6e9cb9bc3bb0fd2e2cd9bf121c31cb961d049ddf"
-dependencies = [
- "proc-macro-error2",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -4357,32 +4333,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "proc-macro-error-attr2"
-version = "2.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "96de42df36bb9bba5542fe9f1a054b8cc87e172759a1868aa05c1f3acc89dfc5"
-dependencies = [
- "proc-macro2",
- "quote",
-]
-
-[[package]]
 name = "proc-macro-error-attr3"
 version = "3.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e564d14133360e1ae169ffde5da25881b5fa47261665b8e5713c212c27799da"
 dependencies = [
- "proc-macro2",
- "quote",
-]
-
-[[package]]
-name = "proc-macro-error2"
-version = "2.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "11ec05c52be0a07b08061f7dd003e7d7092e0472bc731b4af7bb1ef876109802"
-dependencies = [
- "proc-macro-error-attr2",
  "proc-macro2",
  "quote",
 ]
@@ -5490,15 +5445,6 @@ dependencies = [
 
 [[package]]
 name = "strum"
-version = "0.25.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "290d54ea6f91c969195bdbcd7442c8c2a2ba87da8bf60a7ee86a235d4bc1e125"
-dependencies = [
- "strum_macros 0.25.3",
-]
-
-[[package]]
-name = "strum"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9628de9b8791db39ceda2b119bbe13134770b56c138ec1d3af810d045c04f9bd"
@@ -5517,19 +5463,6 @@ dependencies = [
  "quote",
  "rustversion",
  "syn 1.0.109",
-]
-
-[[package]]
-name = "strum_macros"
-version = "0.25.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23dc1fa9ac9c169a78ba62f0b841814b7abae11bdd047b9c58f893439e309ea0"
-dependencies = [
- "heck 0.4.1",
- "proc-macro2",
- "quote",
- "rustversion",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -5805,54 +5738,54 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tlb"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbe6584645f987d8ad0ea4f8a356098983363f39212a1b66d5fb475c42361b69"
+checksum = "a4595b30022c0783d0c16f85cba214c68da55ae537b7b89abc8cf4a91d5d3ade"
 dependencies = [
  "arbitrary",
  "array-util",
- "base64 0.21.7",
+ "base64 0.23.1",
  "bitvec",
  "crc",
  "digest 0.11.3",
  "hex",
- "impl-tools 0.11.4",
+ "impl-tools 0.13.0",
  "sha2 0.11.1",
  "tlbits",
 ]
 
 [[package]]
 name = "tlb-ton"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21f3236eba716e899a318aa5c3c14ee3fed630aaebd2411f4173fb480eea3eeb"
+checksum = "59cc4fd65fbbbd823097af6f642f05984055cd7a50914d99e3f27464d819cd8f"
 dependencies = [
  "arbitrary",
  "arbitrary_with",
- "base64 0.21.7",
+ "base64 0.23.1",
  "crc",
  "digest 0.11.3",
  "hex",
- "impl-tools 0.11.4",
+ "impl-tools 0.13.0",
  "lazy_static",
  "num-bigint 0.4.8",
  "num-traits",
  "schemars 0.8.22",
  "serde_with",
- "strum 0.25.0",
+ "strum 0.28.0",
  "tlb",
 ]
 
 [[package]]
 name = "tlbits"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0e75274064dd8a0ba4c6f2f36d3b211921f33dd27f1651214e5ff57dea73b59"
+checksum = "fee276b22121732964144fab97b3f79bf5c99e67a889d51ea0a2c178278ba580"
 dependencies = [
  "array-util",
  "bitvec",
  "either",
- "impl-tools 0.11.4",
+ "impl-tools 0.13.0",
  "num-bigint 0.4.8",
  "num-traits",
  "rustversion",

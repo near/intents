@@ -60,12 +60,12 @@ impl NearPromise {
         }
     }
 
-    /// Create a new promise and initialize the receiver from its state init.
+    /// Create a new promise to the receiver derived from given initialization state and
+    /// add an action to [initialize](Self::state_init) it.
     #[inline]
-    pub fn state_init(state_init: impl Into<RawStateInit>, deposit: NearToken) -> Self {
+    pub fn init(state_init: impl Into<RawStateInit>, deposit: NearToken) -> Self {
         let state_init = state_init.into();
-        Self::new(state_init.derive_account_id_unchecked())
-            .add_action(UniversalStateInitAction::new(state_init).deposit(deposit))
+        Self::new(state_init.derive_account_id_unchecked()).state_init(state_init, deposit)
     }
 
     /// Set an account where all failed/unused deposits should be refunded
@@ -74,6 +74,17 @@ impl NearPromise {
     pub fn refund_to(mut self, account_id: impl Into<AccountId>) -> Self {
         self.refund_to = Some(account_id.into());
         self
+    }
+
+    /// Initialize the receiver with given initialization state and deposit given amount
+    /// for storage staking.
+    ///
+    /// The attached amount will only be used for storage staking in case when the receiver
+    /// account gets initialized by this action. Unused amount, if any, will be refunded to
+    /// [`refund_to`](field@Self::refund_to) or predecessor, otherwise.
+    #[inline]
+    pub fn state_init(self, state_init: impl Into<RawStateInit>, deposit: NearToken) -> Self {
+        self.add_action(UniversalStateInitAction::new(state_init).deposit(deposit))
     }
 
     /// Add an action to transfer a given amount of NEAR tokens to the receiver.
@@ -256,7 +267,7 @@ impl From<UniversalStateInitV1> for NearPromise {
 impl From<RawStateInit> for NearPromise {
     #[inline]
     fn from(state_init: RawStateInit) -> Self {
-        Self::state_init(state_init, NearToken::ZERO)
+        Self::init(state_init, NearToken::ZERO)
     }
 }
 
@@ -286,7 +297,7 @@ mod tests {
         hex!("0d00000072656365697665722e6e656172010b000000726566756e642e6e656172020000000203000000666f6f040000001234567800000042db999d3784a701000000000000a014e332260000020000000000000003000000e3c8666c53467b020000000000"),
     )]
     #[case::state_init(
-        NearPromise::state_init(
+        NearPromise::init(
             UniversalStateInitV1::default().with_code(GLOBAL_ID.to_owned()),
             NearToken::from_near(1),
         )
