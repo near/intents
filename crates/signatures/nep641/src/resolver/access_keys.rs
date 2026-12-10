@@ -55,7 +55,7 @@ impl RpcResolver {
             if let BlockReference::Hash(block_hash) = block {
                 // fetch the block concurrently with access key only if block_hash is already known
                 join!(
-                    // TODO: cache resolved blocks with some TTL and other limis
+                    // TODO: cache resolved blocks with some TTL and other limis?
                     self.client.block(block_hash),
                     self.client.view_access_key(account_id, &rpc_pk, block_hash)
                 )
@@ -137,7 +137,7 @@ impl RpcResolver {
 
         // otherwise, construct state_init from a single access key and check if it derives
         // to the same account ID
-        if UniversalStateInit::V1(UniversalStateInitV1::default().with_access_key(pk))
+        if UniversalStateInit::V1(UniversalStateInitV1::default().with_access_key(pkh))
             .derive_account_id()
             == account_id
         {

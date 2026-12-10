@@ -228,8 +228,9 @@ impl Wallet {
 
     /// Set a custom `timeout`, i.e. _maximum_ validity for each nonce in signed on-chain requests.
     ///
-    /// The actual timeout checked by the contract is `min(msg.timeout, contract.timeout)`, so
-    /// setting a timeout bigger than [configured on the contract](WalletBuilder::timeout) is no-op.
+    /// It's recommended to set a timeout no greater than [configured on the contract](WalletBuilder::timeout):
+    /// the actual timeout checked by the contract is `min(msg.timeout, contract.timeout)`, so
+    /// setting a bigger timeout doesn't make requests live longer.
     #[must_use]
     #[inline]
     pub const fn with_timeout(mut self, timeout: Duration) -> Self {
