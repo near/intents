@@ -256,7 +256,7 @@ impl From<UniversalStateInitV1> for NearPromise {
 impl From<RawStateInit> for NearPromise {
     #[inline]
     fn from(state_init: RawStateInit) -> Self {
-        Self::new(state_init.derive_account_id_unchecked()).add_action(state_init)
+        Self::state_init(state_init, NearToken::ZERO)
     }
 }
 
