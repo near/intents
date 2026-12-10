@@ -21,7 +21,7 @@ defuse-borsh-utils = { workspace = true, optional = true }
 defuse-serde-utils = { workspace = true, features = ["hex"], optional = true }
 near-digest = { workspace = true, features = ["sha2"], optional = true }
 near-kit-primitives = { workspace = true, default-features = false, optional = true }
-near-sdk = { workspace = true, features = ["deterministic-account-ids"], optional = true }
+near-sdk = { workspace = true, optional = true }
 schemars = { workspace = true, features = ["derive"], optional = true }
 serde = { workspace = true, features = ["derive"], optional = true }
 serde_with = { workspace = true, features = ["hex"], optional = true }

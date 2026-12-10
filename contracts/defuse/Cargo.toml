@@ -26,7 +26,7 @@ impl-tools.workspace = true
 itertools.workspace = true
 near-contract-standards.workspace = true
 near-plugins.workspace = true
-near-sdk = { workspace = true, features = ["deterministic-account-ids"] }
+near-sdk.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
