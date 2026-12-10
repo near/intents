@@ -29,7 +29,7 @@ mod tests {
 
     #[rstest]
     #[case(
-        hex!("0360fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb6"),
+        hex!("02c0cad83d84b6bf228366971ddcb1738b9af862c64446a9feea85964743a5b390"),
         RequestMessage {
             pay_for_gas: false,
             chain_id: "mainnet".to_string(),
@@ -46,7 +46,7 @@ mod tests {
                 )
                 .into(),
         },
-        r#"{"authenticator_data":"SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MdAAAAAA==","client_data_json":"{\"type\":\"webauthn.get\",\"challenge\":\"vTgMd_REvyuU-87Cv7LGm5RXvjn01-uwuQNtGaEyX7c\",\"origin\":\"http://localhost:5173\",\"crossOrigin\":false}","signature":"p256:5jZRUL9GRBAy6S4aZdfxmkMV9k2qBRdNhTD8HCNXzgQa2jF8aAyvtHUoL2snfNp2Tm2GWLefvxTmvzaZBDmYNgX6"}"#
+        r#"{"authenticator_data":"SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MdAAAAAA==","client_data_json":"{\"type\":\"webauthn.get\",\"challenge\":\"fIVgtROAVRZ2pU2sSdzB4AmvMCBVbN6OHiFyeC_9Z3U\",\"origin\":\"http://localhost:5173\",\"crossOrigin\":false}","signature":"p256:2S9WKwvKY7zgLaC9ihYDMQmbGtCvqqYy6RvvpgqRs7VXBR3GKXke4LKLNKyvtWRRB3dmU3awuCh2EYY7Sfk34qmh"}"#
     )]
     fn verify_ok(
         #[case] public_key: impl Into<P256CompressedPublicKey>,

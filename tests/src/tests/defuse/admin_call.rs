@@ -289,14 +289,12 @@ async fn admin_call_refunds_failed_deposit_to_contract(
 
     let deposit = NearToken::from_near(1);
 
-    let promise = [
-        NearPromise::new(ft.contract_id()).add_action(NearAction::FunctionCall(FunctionCall {
-            function_name: "no_such_method".to_string(),
-            args: b"{}".to_vec(),
-            deposit,
-            gas: NearGas::from_tgas(10),
-        })),
-    ];
+    let promise = [NearPromise::new(ft.contract_id()).function_call(
+        FunctionCall::name("no_such_method")
+            .args(b"{}")
+            .attach_deposit(deposit)
+            .gas_exact(NearGas::from_tgas(10)),
+    )];
 
     let defuse_before = env.account(env.defuse.contract_id()).await.unwrap().amount;
     let admin_before = env.account(admin.account_id()).await.unwrap().amount;

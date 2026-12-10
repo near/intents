@@ -145,12 +145,12 @@ pub struct RequestMessage {
 
 impl RequestMessage {
     /// A prefix used for [canonical hash](Self::hash).
-    pub const DOMAIN_SEPARATOR: &[u8] = b"NEAR_WALLET_CONTRACT/V1/";
+    pub const DOMAIN_SEPARATOR: &[u8] = b"NEAR_WALLET_CONTRACT/V1";
 
     /// Returns canonical hash of the request message:
     ///
     /// ```text
-    /// SHA3-256(b"NEAR_WALLET_CONTRACT/V1/" || borsh(msg))
+    /// SHA3-256(b"NEAR_WALLET_CONTRACT/V1" || borsh(msg))
     /// ```
     ///
     /// # Examples
@@ -171,7 +171,7 @@ impl RequestMessage {
     ///
     /// assert_eq!(
     ///     msg.hash(),
-    ///     hex!("8d6e979be3af048abb69646827535675dd1e92e785c65eceffc60b350e51b750"),
+    ///     hex!("a8df85c0e8793716904fd57e9bef7d83b12773508bd3c9fca554afbfb108d4b5"),
     /// );
     /// ```
     #[cfg(all(feature = "digest", feature = "borsh"))]
@@ -303,8 +303,8 @@ mod tests {
 
     #[rstest]
     #[case(
-        r#"{"nonce":2845491008,"request":{"external":[{"actions":[{"action":"function_call","payload":{"args":"eyJyZXF1ZXN0Ijp7InBheWxvYWRfdjIiOnsiRWNkc2EiOiIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIn0sImRvbWFpbl9pZCI6MCwicGF0aCI6IiJ9fQ==","deposit":"1","function_name":"sign","gas":"20000000000000"}}],"receiver_id":"v1.signer"}]},"chain_id":"mainnet","signer_id":"0se5eba21e8f191e1880e453794bc551dfa50a3419","created_at":"2026-07-07T11:13:29Z","timeout_secs":3600}"#,
-        hex!("7bb1509319a2b87832d4cf2ac5d9817cfea16a50c870b3f6cf6c3a119e736ac5"),
+        r#"{"nonce":2845491008,"request":{"external":[{"actions":[{"action":"function_call","payload":{"args":"eyJyZXF1ZXN0Ijp7InBheWxvYWRfdjIiOnsiRWNkc2EiOiIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIn0sImRvbWFpbl9pZCI6MCwicGF0aCI6IiJ9fQ==","deposit":"1","function_name":"sign"}}],"receiver_id":"v1.signer"}]},"chain_id":"mainnet","signer_id":"0se5eba21e8f191e1880e453794bc551dfa50a3419","created_at":"2026-07-07T11:13:29Z","timeout_secs":3600}"#,
+        hex!("7c8560b51380551676a54dac49dcc1e009af3020556cde8e1e2172782ffd6775"),
     )]
     fn json_hash(#[case] json: &str, #[case] hash: [u8; 32]) {
         let msg: RequestMessage = serde_json::from_str(json).unwrap();

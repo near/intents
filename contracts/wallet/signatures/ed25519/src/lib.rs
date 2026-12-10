@@ -64,7 +64,7 @@ mod tests {
 
     #[rstest]
     #[case(
-        hex!("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"),
+        hex!("42be545513aacf13e895cae91e4ecd04498d7e9556795855c8787dbdccf55e9c"),
         RequestMessage {
             pay_for_gas: false,
             chain_id: "mainnet".to_string(),
@@ -91,7 +91,7 @@ mod tests {
                         )
                 ]),
         },
-        hex!("82a625e0adac0e450b44b5bab8cff289b755960d77682b1c7e2f6d8733f4090cf22a01b9f7ff9c4fbd82f69de52784025f8272af5f6e6014b7d39fd952dbe406")
+        hex!("3dedecfbde9e59cebdc7f9bcca1de1fd52bcc2fa0512ea41d7f12e430bbf2dc58b70c5fc8ceeadd21d70540172b977b1f631776102ea79f858cc039c6ef0870e")
     )]
     fn verify_ok(
         #[case] public_key: impl Into<Ed25519PublicKey>,
