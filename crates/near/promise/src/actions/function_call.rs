@@ -40,10 +40,6 @@ pub struct FunctionCall {
 
     /// _Exact_ amount of gas to be allocated for this function call.
     /// Callers MUST calculate exact minimum gas needed, since unused gas is not distributed here.
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "Gas::is_zero")
-    )]
     pub gas: Gas,
 }
 
