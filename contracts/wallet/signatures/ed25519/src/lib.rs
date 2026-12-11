@@ -20,11 +20,12 @@ use defuse_wallet::{RequestMessage, SignatureSchema, offchain::OffchainMessage};
 pub struct WalletEd25519;
 
 impl WalletEd25519 {
-    fn verify_hash(public_key: &Ed25519PublicKey, hash: &[u8; 32], proof: &str) -> bool {
-        let Ok(signature) = Ed25519Signature::from_str(proof) else {
-            return false;
-        };
-
+    #[inline]
+    fn verify_hash(
+        public_key: &Ed25519PublicKey,
+        hash: &[u8; 32],
+        signature: Ed25519Signature,
+    ) -> bool {
         let Ok(public_key) = <Ed25519 as Curve>::PublicKey::try_from(public_key) else {
             return false;
         };
@@ -37,8 +38,15 @@ impl SignatureSchema for WalletEd25519 {
     type PublicKey = Ed25519PublicKey;
 
     #[inline]
-    fn verify_request_msg(public_key: &Self::PublicKey, msg: &RequestMessage, proof: &str) -> bool {
-        Self::verify_hash(public_key, &msg.hash(), proof)
+    fn verify_request_msg(
+        public_key: &Self::PublicKey,
+        msg: &RequestMessage,
+        proof: &[u8],
+    ) -> bool {
+        let Ok(signature) = Ed25519Signature::try_from(proof) else {
+            return false;
+        };
+        Self::verify_hash(public_key, &msg.hash(), signature)
     }
 
     #[inline]
@@ -47,7 +55,10 @@ impl SignatureSchema for WalletEd25519 {
         msg: &OffchainMessage,
         proof: &str,
     ) -> bool {
-        Self::verify_hash(public_key, &msg.hash(), proof)
+        let Ok(signature) = Ed25519Signature::from_str(proof) else {
+            return false;
+        };
+        Self::verify_hash(public_key, &msg.hash(), signature)
     }
 }
 
@@ -100,7 +111,7 @@ mod tests {
         #[case] proof: impl Into<Ed25519Signature>,
     ) {
         assert!(
-            WalletEd25519::verify_request_msg(&public_key.into(), &msg, &proof.into().to_string()),
+            WalletEd25519::verify_request_msg(&public_key.into(), &msg, &proof.into().0),
             "signature is invalid"
         );
     }

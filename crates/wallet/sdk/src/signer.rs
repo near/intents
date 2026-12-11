@@ -25,10 +25,11 @@ pub trait WalletSigner<S: SignatureSchema>: Sync {
     /// Returns public key of the signer.
     fn public_key(&self) -> S::PublicKey;
 
+    // TODO: proof is bytes
     /// Sign [`RequestMessage`] according to [`SignatureSchema`]
     /// and return a proof serialized to string ready to be submitted to
     /// [`w_execute_signed(msg, proof)`](defuse_wallet::contract::Wallet::w_execute_signed) contract method
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error>;
+    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Vec<u8>, Self::Error>;
 
     /// Sign [`OffchainMessage`] according to [`SignatureSchema`] and return a [proof](field@defuse_wallet::WalletAuthorization::Signature::proof).
     async fn sign_offchain_msg(&self, msg: &OffchainMessage) -> Result<Proof, Self::Error>;
@@ -37,7 +38,7 @@ pub trait WalletSigner<S: SignatureSchema>: Sync {
 #[allow(clippy::redundant_pub_crate)]
 #[async_trait]
 pub(crate) trait DynWalletSigner: Send + Sync {
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Proof>;
+    async fn sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Vec<u8>>;
     async fn sign_offchain_msg(&self, msg: &OffchainMessage) -> anyhow::Result<Proof>;
 }
 
@@ -68,7 +69,7 @@ where
     S: WalletSigner<SS>,
     S::Error: StdError + Send + Sync + 'static,
 {
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Proof> {
+    async fn sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Vec<u8>> {
         self.signer.sign_request_msg(msg).await.map_err(Into::into)
     }
 
