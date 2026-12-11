@@ -6,13 +6,14 @@ use defuse_sandbox::{
             DefuseExt,
             contract::Role,
             near_promise::{
-                NearPromise, StateInitV1,
-                actions::{DeterministicStateInit, FunctionCall, NearAction, Transfer},
+                NearPromise,
+                actions::{FunctionCall, NearAction, Transfer, UniversalStateInitAction},
             },
         },
     },
     kit::{
-        Gas as NearGas, NearToken, protocol::FunctionCallAction,
+        Gas as NearGas, NearToken,
+        protocol::{FunctionCallAction, UniversalStateInit, UniversalStateInitV1},
         transaction::FunctionCall as KitFunctionCall,
     },
 };
@@ -26,7 +27,7 @@ use rstest::rstest;
 // TODO: remove when into_fn_call_action is added to CallBuilder
 pub fn into_fn_call_action(call: impl Into<KitFunctionCall>) -> NearAction {
     let action = FunctionCallAction::try_from(call.into()).unwrap();
-    NearAction::FunctionCall(FunctionCall::from(action).unused_gas_weight(0))
+    NearAction::FunctionCall(FunctionCall::from(action))
 }
 
 #[rstest]
@@ -74,7 +75,7 @@ async fn multiple_actions_with_admin_call(
 
     let first_promise = [NearPromise::new(ft1.contract_id())
         .add_action(into_fn_call_action(
-            ft1.storage_deposit(admin.account_id(), storage)
+            ft1.storage_deposit(admin.account_id(), storage, true)
                 .gas(NearGas::from_tgas(100)),
         ))
         .add_action(into_fn_call_action(
@@ -84,7 +85,7 @@ async fn multiple_actions_with_admin_call(
 
     let second_promise = [NearPromise::new(ft2.contract_id())
         .add_action(into_fn_call_action(
-            ft2.storage_deposit(admin.account_id(), storage)
+            ft2.storage_deposit(admin.account_id(), storage, true)
                 .gas(NearGas::from_tgas(100)),
         ))
         .add_action(into_fn_call_action(
@@ -109,7 +110,7 @@ async fn multiple_actions_with_admin_call(
         .await
         .unwrap();
 
-    let defuse_balance_before = env.balance(env.defuse.contract_id()).await.unwrap().total;
+    let defuse_balance_before = env.account(env.defuse.contract_id()).await.unwrap().amount;
 
     admin
         .defuse_admin_call(
@@ -121,7 +122,7 @@ async fn multiple_actions_with_admin_call(
         .await
         .unwrap();
 
-    let defuse_balance_after = env.balance(env.defuse.contract_id()).await.unwrap().total;
+    let defuse_balance_after = env.account(env.defuse.contract_id()).await.unwrap().amount;
 
     // Both `storage_deposit`s are paid out of the contract's own balance.
     assert!(defuse_balance_after < defuse_balance_before);
@@ -158,7 +159,7 @@ async fn transfer_near_with_admin_call(
         .await
         .assert_err_contains("Insufficient permissions for method");
 
-    let receiver_balance_before = env.balance(receiver.account_id()).await.unwrap().total;
+    let receiver_balance_before = env.account(receiver.account_id()).await.unwrap().amount;
 
     // grant DAO role
     env.acl_grant_role(env.defuse.contract_id(), Role::DAO, admin.account_id())
@@ -175,7 +176,7 @@ async fn transfer_near_with_admin_call(
         .await
         .unwrap();
 
-    let receiver_balance_after = env.balance(receiver.account_id()).await.unwrap().total;
+    let receiver_balance_after = env.account(receiver.account_id()).await.unwrap().amount;
 
     assert_eq!(
         receiver_balance_after,
@@ -250,9 +251,13 @@ async fn admin_call_accepts_only_allowed_actions(
 
     let promise =
         [
-            NearPromise::new(receiver.account_id()).add_action(NearAction::DeterministicStateInit(
-                DeterministicStateInit {
-                    state_init: StateInitV1::code(env.defuse.contract_id().to_owned()).into(),
+            NearPromise::new(receiver.account_id()).add_action(NearAction::UniversalStateInit(
+                UniversalStateInitAction {
+                    state_init: UniversalStateInit::V1(
+                        UniversalStateInitV1::default()
+                            .with_code(env.defuse.contract_id().to_owned()),
+                    )
+                    .to_raw(),
                     deposit: NearToken::from_yoctonear(0),
                 },
             )),
@@ -284,18 +289,15 @@ async fn admin_call_refunds_failed_deposit_to_contract(
 
     let deposit = NearToken::from_near(1);
 
-    let promise = [
-        NearPromise::new(ft.contract_id()).add_action(NearAction::FunctionCall(FunctionCall {
-            function_name: "no_such_method".to_string(),
-            args: b"{}".to_vec(),
-            deposit,
-            gas: NearGas::from_tgas(10),
-            gas_weight: 0,
-        })),
-    ];
+    let promise = [NearPromise::new(ft.contract_id()).function_call(
+        FunctionCall::name("no_such_method")
+            .args(b"{}")
+            .attach_deposit(deposit)
+            .gas_exact(NearGas::from_tgas(10)),
+    )];
 
-    let defuse_before = env.balance(env.defuse.contract_id()).await.unwrap().total;
-    let admin_before = env.balance(admin.account_id()).await.unwrap().total;
+    let defuse_before = env.account(env.defuse.contract_id()).await.unwrap().amount;
+    let admin_before = env.account(admin.account_id()).await.unwrap().amount;
 
     // Promises are detached
     admin
@@ -308,8 +310,8 @@ async fn admin_call_refunds_failed_deposit_to_contract(
         .await
         .unwrap();
 
-    let defuse_after = env.balance(env.defuse.contract_id()).await.unwrap().total;
-    let admin_after = env.balance(admin.account_id()).await.unwrap().total;
+    let defuse_after = env.account(env.defuse.contract_id()).await.unwrap().amount;
+    let admin_after = env.account(admin.account_id()).await.unwrap().amount;
 
     assert!(admin_before.saturating_sub(admin_after) >= deposit);
     assert!(defuse_after.saturating_sub(defuse_before) >= deposit);

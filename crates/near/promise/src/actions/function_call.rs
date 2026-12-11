@@ -83,8 +83,8 @@ impl FunctionCall {
     /// let f = FunctionCall::name("foo");
     ///
     /// assert_eq!(f.function_name, "foo");
-    /// assert!(f.args.is_empty(), "empty args");
-    /// assert!(f.deposit.is_zero(), "zero deposit");
+    /// assert!(f.args.is_empty());
+    /// assert!(f.deposit.is_zero());
     /// assert_eq!(f.gas, Gas::from_tgas(50));
     /// assert_eq!(f.gas_weight, 1);
     /// ```
@@ -204,6 +204,7 @@ impl FunctionCall {
         self.gas(gas).unused_gas_weight(0)
     }
 
+    #[cfg(feature = "borsh")] // some actions require borsh, so this code would be dead without it
     #[inline]
     pub(crate) fn estimate_gas(&self) -> Gas {
         const FUNCTION_CALL_BASE: Gas = Gas::from_ggas(1500);

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use defuse_sandbox::{
     extensions::{mt::MtExt, mt_receiver::MtReceiverStubDeployerExt},
     kit::{NearToken, json_types::U128},
-    nep616::DeployDeterministicAccountExt,
+    nep655::DeployUniversalAccountExt,
 };
 use multi_token_receiver_stub::MTReceiverMode;
 use rstest::rstest;
@@ -28,7 +28,7 @@ async fn different_states_produce_different_addresses(
     state_b.insert(b"key".to_vec(), b"value_b".to_vec());
 
     let account_a = env
-        .deploy_deterministic_account(
+        .deploy_universal_account(
             global_contract_id.clone(),
             state_a,
             NearToken::from_yoctonear(0),
@@ -36,7 +36,7 @@ async fn different_states_produce_different_addresses(
         .await?;
 
     let account_b = env
-        .deploy_deterministic_account(global_contract_id, state_b, NearToken::from_yoctonear(0))
+        .deploy_universal_account(global_contract_id, state_b, NearToken::from_yoctonear(0))
         .await?;
 
     assert_ne!(

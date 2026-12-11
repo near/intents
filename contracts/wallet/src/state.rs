@@ -120,9 +120,9 @@ impl<PubKey> State<PubKey> {
         self.extensions.contains(account_id.as_ref())
     }
 
-    /// Returns `data` for [`StateInit`](crate::StateInit) of Deterministic `AccountId`.
+    /// Returns `data` for [`UniversalStateInit`](crate::UniversalStateInit).
     ///
-    /// See [NEP-616](https://github.com/near/NEPs/blob/master/neps/nep-0616.md) for more info
+    /// See [NEP-655](https://github.com/near/NEPs/blob/master/neps/nep-0655.md) for more info
     #[cfg(feature = "borsh")]
     #[inline]
     pub fn as_storage(&self) -> ::std::collections::BTreeMap<Vec<u8>, Vec<u8>>

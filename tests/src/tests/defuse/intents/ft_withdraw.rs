@@ -136,6 +136,7 @@ async fn ft_withdraw_intent(#[future(awt)] env: Env) {
         .transfer_call(
             env.defuse.contract_id(),
             STORAGE_DEPOSIT.as_yoctonear(),
+            None,
             String::new(),
         )
         .gas(Gas::from_tgas(300))

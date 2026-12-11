@@ -4,8 +4,8 @@ use std::{env, fs, path::Path, sync::LazyLock};
 
 use defuse_nep641::{JsonPayload, resolver::RpcResolver};
 use defuse_wallet::{NearPromise, Request, WalletOp, actions::FunctionCall};
-use defuse_wallet_ed25519::{WalletEd25519, WalletEd25519Signer, crypto::ed25519::ed25519_dalek};
-use defuse_wallet_sdk::{Gas, NearToken, WalletBuilder, client::WalletContract};
+use defuse_wallet_ed25519::{WalletEd25519Signer, crypto::ed25519::ed25519_dalek};
+use defuse_wallet_sdk::{Gas, NearToken, Wallet, WalletBuilder, client::WalletContract};
 use futures::{
     FutureExt, StreamExt, TryStreamExt, future,
     stream::{self, FuturesUnordered},
@@ -13,6 +13,7 @@ use futures::{
 use near_kit::{
     CryptoHash, SigningNear,
     protocol::{Action, PublishMode},
+    rpc::Finality,
     transaction::Final,
 };
 use near_kit_sandbox::Sandbox;
@@ -22,8 +23,6 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 use tracing_subscriber::EnvFilter;
-
-type Wallet = defuse_wallet_sdk::Wallet<WalletEd25519>;
 
 #[rstest]
 #[tokio::test]
@@ -45,35 +44,34 @@ async fn rotate(
                 .internal([WalletOp::AddExtension {
                     account_id: extension.real_account_id().clone(),
                 }])
-                .external([NearPromise::new(extension.real_account_id())
-                    .deterministic_state_init(
-                        extension.deterministic_state_init().clone(),
-                        NearToken::ZERO,
-                    )
-                    .function_call(
-                        FunctionCall::name("w_execute_signed")
-                            .attach_deposit(NearToken::from_yoctonear(1))
-                            .args_json({
-                                let (msg, proof) = extension
-                                    .sign(
-                                        NearPromise::new(master.real_account_id()).function_call(
-                                            FunctionCall::name("w_execute_extension")
-                                                .attach_deposit(NearToken::from_yoctonear(1))
-                                                .args_json(json!({"request": Request::from(
-                                                    WalletOp::SetSignatureMode {
-                                                        enable: false,
-                                                    }),
-                                                }))
-                                                .gas(Gas::from_tgas(10)),
-                                        ),
-                                    )
-                                    .await
-                                    .unwrap();
+                .external([NearPromise::init(
+                    extension.state_init().cloned().unwrap(),
+                    NearToken::ZERO,
+                )
+                .function_call(
+                    FunctionCall::name("w_execute_signed")
+                        .attach_deposit(NearToken::from_yoctonear(1))
+                        .args_json({
+                            let (msg, proof) = extension
+                                .sign(
+                                    NearPromise::new(master.real_account_id()).function_call(
+                                        FunctionCall::name("w_execute_extension")
+                                            .attach_deposit(NearToken::from_yoctonear(1))
+                                            .args_json(json!({"request": Request::from(
+                                                WalletOp::SetSignatureMode {
+                                                    enable: false,
+                                                }),
+                                            }))
+                                            .gas(Gas::from_tgas(10)),
+                                    ),
+                                )
+                                .await
+                                .unwrap();
 
-                                json!({ "msg": msg, "proof": proof })
-                            })
-                            .gas(Gas::from_tgas(20)),
-                    )]),
+                            json!({ "msg": msg, "proof": proof })
+                        })
+                        .gas(Gas::from_tgas(20)),
+                )]),
         )
         .await
         .unwrap();
@@ -168,10 +166,11 @@ async fn w_init(
 
     assert_eq!(
         near.near()
-            .balance(receiver.account_id())
+            .rpc()
+            .view_account(receiver.account_id(), Finality::Final)
             .await
             .expect("implicit account should be created by incoming transfer")
-            .total,
+            .amount,
         NearToken::from_near(5),
     );
 }
@@ -204,6 +203,7 @@ async fn w_resolve_auth(
         .expect("failed to sign");
 
     let resolved = resolver
+        .with_state_init(wallet.state_init().cloned().unwrap())
         .resolve_auth(wallet.account_id(), &authorization)
         .await
         .expect("invalid authorization");
@@ -251,9 +251,10 @@ async fn extension(
     .collect::<Vec<_>>()
     .await;
 
-    // initialize all wallets
+    // initialize all wallets except for the fist one
     wallets
         .iter()
+        .skip(1) // skip the real account ID
         .map(Wallet::initialize)
         .collect::<FuturesUnordered<_>>()
         .try_collect::<()>()

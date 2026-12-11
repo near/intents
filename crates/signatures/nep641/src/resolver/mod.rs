@@ -4,13 +4,14 @@ mod access_keys;
 mod contract;
 mod error;
 
-pub use self::{access_keys::*, contract::*, error::*};
+use std::collections::HashMap;
 
 use futures::{
     join,
     stream::{FuturesUnordered, TryStreamExt},
 };
 use near_account_id::AccountId;
+use near_global_contracts::RawStateInit;
 use near_kit::{
     CryptoHash,
     rpc::{BlockReference, Finality, RpcClient, RpcError},
@@ -19,6 +20,8 @@ use near_kit::{
 use tracing::{Span, field, instrument, record_all};
 
 use crate::AuthorizationResolution;
+
+pub use self::{access_keys::*, contract::*, error::*};
 
 /// RPC resolver for NEP-641 offchain authorizations.
 #[derive(Debug, Clone)]
@@ -33,7 +36,9 @@ pub struct RpcResolver {
     max_sub_auths: usize,
     /// Maximum allowed depth of sub-authorization branches.
     max_depth: usize,
-    // state_inits: HashMap<AccountId, StateInit>,
+
+    /// Initialization states for maybe-uninitialized accounts
+    state_inits: HashMap<AccountId, RawStateInit>,
 }
 
 impl RpcResolver {
@@ -49,6 +54,7 @@ impl RpcResolver {
             // allow only top-level authorizations by default
             max_sub_auths: 0,
             max_depth: 0,
+            state_inits: HashMap::new(),
         })
     }
 
@@ -67,15 +73,6 @@ impl RpcResolver {
         self
     }
 
-    // TODO: uncomment when RPC adds "pre-init" support for view-calls
-    // #[inline]
-    // pub fn with_state_init(mut self, state_init: impl Into<StateInit>) -> Self {
-    //     let state_init = state_init.into();
-    //     self.state_inits.insert(state_init.derive_account_id(), state_init);
-    //     self
-    // }
-
-    #[allow(clippy::doc_markdown)]
     /// Set an upper limit for total number of sub-authorizations for a single top-level one.
     ///
     /// By default, this value is set to zero, so that only top-level authorizations are allowed
@@ -91,7 +88,6 @@ impl RpcResolver {
         self
     }
 
-    #[allow(clippy::doc_markdown)]
     /// Set an upper limit for maximum depth of sub-authorization branches.
     ///
     /// By default, this value is set to zero, so that only top-level authorizations are allowed
@@ -119,13 +115,35 @@ impl RpcResolver {
         self
     }
 
+    /// Provide a known state init for an accout which can be [derived](RawStateInit::derive_account_id_unchecked)
+    /// from it.
+    ///
+    /// This allows to resolve authorizations against not-yet-initialized accounts and works for both:
+    /// contract and access keys.
+    #[must_use]
+    #[inline]
+    pub fn with_state_init(self, state_init: impl Into<RawStateInit>) -> Self {
+        self.with_state_inits([state_init.into()])
+    }
+
+    /// Provide multiple known state inits. See [`.with_state_init()`](Self::with_state_init).
+    #[must_use]
+    #[inline]
+    pub fn with_state_inits(mut self, state_inits: impl IntoIterator<Item = RawStateInit>) -> Self {
+        self.state_inits.extend(
+            state_inits
+                .into_iter()
+                .map(|state_init| (state_init.derive_account_id_unchecked(), state_init)),
+        );
+        self
+    }
+
     /// Returns chain ID of underlying RPC client
     #[inline]
     pub const fn chain_id(&self) -> &str {
         self.chain_id.as_str()
     }
 
-    #[allow(clippy::doc_markdown)]
     /// Resolve a payload from top-level authorization according to NEP-641.
     ///
     /// This method recursively resolves given top-level authorization and all returned pending
@@ -144,7 +162,12 @@ impl RpcResolver {
     /// [NEP-413](https://github.com/near/NEPs/blob/master/neps/nep-0413.md), authorizes the signed
     /// payload without pending sub-authorizations, and takes precedence over contract resolution.
     ///
-    // TODO: # Not yet initialized accounts
+    /// # Uninitialized Implicit AccountIds
+    ///
+    /// An authorization (on any level) can be resolved against an implicit account that doesn't
+    /// exist on-chain or has not been initialized yet if its initialization state is
+    /// [known](Self::with_state_init) or can be derived from a single [access-key](#full-access-keys).
+    ///
     /// # Block reference
     ///
     /// **All** authorizations are resolved against the same block hash to enforce consistent
@@ -299,7 +322,12 @@ impl RpcResolver {
             span: {
                 let span = Span::current();
                 // update `at_block.hash` and `at_block.height` with resolved block
-                record_all!(span, at_block.hash = %res.block_hash, at_block.height = res.block_height);
+                if !matches!(block, BlockReference::Hash(_)) {
+                    record_all!(span, at_block.hash = %res.block_hash);
+                }
+                if !matches!(block, BlockReference::Height(_)) {
+                    record_all!(span, at_block.height = res.block_height);
+                }
                 tracing::debug!(
                     payload = res.res.payload,
                     sub_authorizations = res.res.pending.len(),

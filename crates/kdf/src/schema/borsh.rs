@@ -80,7 +80,7 @@ const _: () = {
     /// ```rust
     /// use defuse_kdf::schema::{borsh::{Borsh, IoWrapper}, Schema};
     /// # use hex_literal::hex;
-    /// use defuse_digest::sha3::Sha3_256;
+    /// use near_digest::sha3::Sha3_256;
     ///
     /// let schema = Borsh::<IoWrapper<Sha3_256>>::default();
     /// assert_eq!(
