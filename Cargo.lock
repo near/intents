@@ -93,13 +93,13 @@ dependencies = [
 
 [[package]]
 name = "arbitrary_with"
-version = "0.3.2"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74a2d004901ecc62bd0e7aeec26f61a3497cd622c267ddb9d7fab8fc3cefa322"
+checksum = "7af7f50d2bb78c9e200382cdea026b6f77d779ab56321e21416b5e0eeb8cb752"
 dependencies = [
  "arbitrary",
  "array-util",
- "impl-tools 0.11.4",
+ "impl-tools 0.13.0",
  "rustversion",
 ]
 
@@ -245,12 +245,6 @@ dependencies = [
  "tower-layer",
  "tower-service",
 ]
-
-[[package]]
-name = "base16ct"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4c7f02d4ea65f2c1853089ffd8d2787bdbc63de2f0d29dedbcf8ccdfa0ccd4cf"
 
 [[package]]
 name = "base16ct"
@@ -903,18 +897,6 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
 name = "crypto-bigint"
-version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0dc92fb57ca44df6db8059111ab3af99a63d5d0f8375d9972e319a379c6bab76"
-dependencies = [
- "generic-array",
- "rand_core 0.6.4",
- "subtle",
- "zeroize",
-]
-
-[[package]]
-name = "crypto-bigint"
 version = "0.7.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c035cb64cba03dad2fb921f3e218785e8cf9a41790da5eb3a1400f62fa2be11"
@@ -1139,7 +1121,6 @@ dependencies = [
  "defuse-borsh-utils",
  "defuse-controller",
  "defuse-core",
- "defuse-digest",
  "defuse-map-utils",
  "defuse-near-promise",
  "defuse-near-utils",
@@ -1152,6 +1133,7 @@ dependencies = [
  "impl-tools 0.13.0",
  "itertools",
  "near-contract-standards",
+ "near-digest",
  "near-plugins",
  "near-sdk",
  "proptest",
@@ -1246,7 +1228,6 @@ dependencies = [
  "defuse-borsh-utils",
  "defuse-core",
  "defuse-crypto",
- "defuse-digest",
  "defuse-erc191",
  "defuse-fees",
  "defuse-map-utils",
@@ -1266,6 +1247,7 @@ dependencies = [
  "impl-tools 0.13.0",
  "itertools",
  "near-account-id",
+ "near-digest",
  "near-gas",
  "near-kit",
  "near-sdk",
@@ -1293,7 +1275,7 @@ dependencies = [
  "impl-tools 0.13.0",
  "k256",
  "near-sdk",
- "p256 0.14.0",
+ "p256",
  "rand 0.10.3",
  "rstest",
  "schemars 0.8.22",
@@ -1317,29 +1299,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "defuse-digest"
-version = "0.1.0"
-dependencies = [
- "defuse-digest",
- "digest 0.11.3",
- "hex-literal",
- "impl-tools 0.13.0",
- "near-sdk",
- "near-sdk-env",
- "ripemd 0.2.0",
- "rstest",
- "sha2 0.11.1",
- "sha3 0.11.0",
- "zeroize",
-]
-
-[[package]]
 name = "defuse-erc191"
 version = "0.1.0"
 dependencies = [
  "defuse-crypto",
- "defuse-digest",
  "hex-literal",
+ "near-digest",
  "rstest",
 ]
 
@@ -1393,11 +1358,11 @@ dependencies = [
  "borsh",
  "cfg_eval",
  "defuse-borsh-utils",
- "defuse-digest",
  "defuse-global-deployer",
  "defuse-serde-utils",
  "hex-literal",
  "near-account-id",
+ "near-digest",
  "near-kit-primitives",
  "near-sdk",
  "schemars 0.8.22",
@@ -1417,7 +1382,6 @@ dependencies = [
  "borsh",
  "curve25519-dalek 5.1.0",
  "defuse-crypto",
- "defuse-digest",
  "defuse-kdf",
  "digest 0.11.3",
  "digest-io",
@@ -1427,6 +1391,7 @@ dependencies = [
  "hex-literal",
  "impl-tools 0.13.0",
  "k256",
+ "near-digest",
  "near-sdk",
  "rstest",
  "tokio",
@@ -1470,11 +1435,11 @@ dependencies = [
 name = "defuse-mpc-kdf"
 version = "0.1.0"
 dependencies = [
- "defuse-digest",
  "defuse-kdf",
  "hex-literal",
  "impl-tools 0.13.0",
  "near-account-id",
+ "near-digest",
  "near-sdk",
  "rstest",
 ]
@@ -1553,11 +1518,11 @@ dependencies = [
  "borsh",
  "cfg_eval",
  "defuse-crypto",
- "defuse-digest",
  "defuse-nep413",
  "defuse-nep461",
  "digest-io",
  "hex-literal",
+ "near-digest",
  "near-kit-primitives",
  "rstest",
  "schemars 0.8.22",
@@ -1578,7 +1543,6 @@ dependencies = [
  "borsh",
  "defuse-borsh-utils",
  "defuse-crypto",
- "defuse-digest",
  "defuse-nep413",
  "defuse-nep641",
  "defuse-serde-utils",
@@ -1590,6 +1554,8 @@ dependencies = [
  "hex-literal",
  "itertools",
  "near-account-id",
+ "near-digest",
+ "near-global-contracts",
  "near-kit",
  "near-kit-sandbox",
  "schemars 0.8.22",
@@ -1615,11 +1581,11 @@ dependencies = [
  "arbitrary",
  "borsh",
  "cfg_eval",
- "defuse-digest",
  "defuse-outlayer-app",
  "defuse-serde-utils",
  "hex-literal",
  "near-account-id",
+ "near-digest",
  "near-kit-primitives",
  "near-sdk",
  "schemars 0.8.22",
@@ -1680,7 +1646,6 @@ dependencies = [
  "anyhow",
  "defuse",
  "defuse-core",
- "defuse-digest",
  "defuse-escrow-swap",
  "defuse-global-deployer",
  "defuse-nep245",
@@ -1690,6 +1655,7 @@ dependencies = [
  "defuse-test-utils",
  "defuse-wallet-sdk",
  "near-contract-standards",
+ "near-digest",
  "near-kit",
  "near-kit-sandbox",
  "near-sdk",
@@ -1703,8 +1669,8 @@ name = "defuse-sep53"
 version = "0.1.0"
 dependencies = [
  "defuse-crypto",
- "defuse-digest",
  "hex-literal",
+ "near-digest",
  "rstest",
  "stellar-strkey",
 ]
@@ -1740,7 +1706,6 @@ dependencies = [
  "arbitrary",
  "borsh",
  "defuse-core",
- "defuse-digest",
  "defuse-fees",
  "defuse-near-utils",
  "defuse-randomness",
@@ -1753,6 +1718,7 @@ dependencies = [
  "multi-token-receiver-stub",
  "near-account-id",
  "near-contract-standards",
+ "near-digest",
  "rstest",
  "serde_json",
  "strum 0.28.0",
@@ -1783,8 +1749,8 @@ name = "defuse-tip191"
 version = "0.1.0"
 dependencies = [
  "defuse-crypto",
- "defuse-digest",
  "hex-literal",
+ "near-digest",
  "rstest",
 ]
 
@@ -1815,11 +1781,11 @@ dependencies = [
  "arbitrary_with",
  "cfg_eval",
  "defuse-crypto",
- "defuse-digest",
  "defuse-serde-utils",
  "defuse-time",
  "defuse-ton-connect",
  "hex-literal",
+ "near-digest",
  "rstest",
  "schemars 0.8.22",
  "serde",
@@ -1855,7 +1821,6 @@ dependencies = [
  "cfg_eval",
  "defuse-bitmap",
  "defuse-borsh-utils",
- "defuse-digest",
  "defuse-near-promise",
  "defuse-nep641",
  "defuse-time",
@@ -1864,6 +1829,7 @@ dependencies = [
  "hex-literal",
  "impl-tools 0.13.0",
  "near-account-id",
+ "near-digest",
  "near-sdk",
  "rstest",
  "schemars 0.8.22",
@@ -1985,10 +1951,10 @@ dependencies = [
  "arbitrary",
  "borsh",
  "defuse-crypto",
- "defuse-digest",
  "defuse-webauthn",
  "hex-literal",
  "impl-tools 0.13.0",
+ "near-digest",
  "rand 0.10.3",
  "rstest",
  "schemars 0.8.22",
@@ -2047,37 +2013,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "derive_builder"
-version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "507dfb09ea8b7fa618fcf76e953f4f5e192547945816d5358edffe39f6f94947"
-dependencies = [
- "derive_builder_macro",
-]
-
-[[package]]
-name = "derive_builder_core"
-version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d5bcf7b024d6835cfb3d473887cd966994907effbe9227e8c8219824d06c4e8"
-dependencies = [
- "darling 0.20.11",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "derive_builder_macro"
-version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab63b0e2bf4d5928aff72e83a7dace85d7bba5fe12dcc3c5a572d78caffd3f3c"
-dependencies = [
- "derive_builder_core",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "derive_more"
 version = "2.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2107,7 +2042,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
 dependencies = [
  "block-buffer 0.10.4",
- "const-oid 0.9.6",
  "crypto-common 0.1.6",
  "subtle",
 ]
@@ -2185,28 +2119,14 @@ checksum = "53aff6fdc1b181225acdcb5b14c47106726fd8e486707315b1b138baed68ee31"
 
 [[package]]
 name = "ecdsa"
-version = "0.16.9"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee27f32b5c5292967d2d4a9d7f1e0b0aed2c15daded5a60300e4abb9d8020bca"
-dependencies = [
- "der 0.7.10",
- "digest 0.10.7",
- "elliptic-curve 0.13.8",
- "rfc6979 0.4.0",
- "signature 2.2.0",
- "spki 0.7.3",
-]
-
-[[package]]
-name = "ecdsa"
-version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0"
+checksum = "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53"
 dependencies = [
  "der 0.8.3",
  "digest 0.11.3",
- "elliptic-curve 0.14.3",
- "rfc6979 0.6.0",
+ "elliptic-curve",
+ "rfc6979",
  "signature 3.0.0",
  "spki 0.8.1",
  "zeroize",
@@ -2270,31 +2190,12 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "elliptic-curve"
-version = "0.13.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5e6043086bf7973472e0c7dff2142ea0b680d30e18d9cc40f267efbf222bd47"
-dependencies = [
- "base16ct 0.2.0",
- "crypto-bigint 0.5.5",
- "digest 0.10.7",
- "ff 0.13.1",
- "generic-array",
- "group 0.13.0",
- "pkcs8 0.10.2",
- "rand_core 0.6.4",
- "sec1 0.7.3",
- "subtle",
- "zeroize",
-]
-
-[[package]]
-name = "elliptic-curve"
 version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "900f37e7e18d74a2347389af6cd69e3a30d5cc9e697f40004865679aa75e9c7c"
 dependencies = [
- "base16ct 1.0.0",
- "crypto-bigint 0.7.10",
+ "base16ct",
+ "crypto-bigint",
  "crypto-common 0.2.2",
  "digest 0.11.3",
  "ff 0.14.0",
@@ -2302,7 +2203,7 @@ dependencies = [
  "hybrid-array",
  "pkcs8 0.11.0",
  "rand_core 0.10.1",
- "sec1 0.8.1",
+ "sec1",
  "subtle",
  "zeroize",
 ]
@@ -2335,6 +2236,26 @@ name = "enum-map-derive"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f282cfdfe92516eb26c2af8589c274c7c17681f5ecc03c18255fe741c6aa64eb"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "enumflags2"
+version = "0.7.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1027f7680c853e056ebcec683615fb6fbbc07dbaa13b4d5d9442b146ded4ecef"
+dependencies = [
+ "enumflags2_derive",
+]
+
+[[package]]
+name = "enumflags2_derive"
+version = "0.7.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67c78a4d8fdf9953a5c9d458f9efe940fd97a0cab0941c075a813ac594733827"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2589,7 +2510,6 @@ checksum = "4bb6743198531e02858aeaea5398fcc883e71851fcbcb5a2f773e2fb6cb1edf2"
 dependencies = [
  "typenum",
  "version_check",
- "zeroize",
 ]
 
 [[package]]
@@ -2756,15 +2676,6 @@ checksum = "e712f64ec3850b98572bffac52e2c6f282b29fe6c5fa6d42334b30be438d95c1"
 
 [[package]]
 name = "hmac"
-version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e"
-dependencies = [
- "digest 0.10.7",
-]
-
-[[package]]
-name = "hmac"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6303bc9732ae41b04cb554b844a762b4115a61bfaa81e3e83050991eeb56863f"
@@ -2832,7 +2743,6 @@ version = "0.4.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17"
 dependencies = [
- "ctutils",
  "subtle",
  "typenum",
  "zeroize",
@@ -3079,18 +2989,6 @@ dependencies = [
 
 [[package]]
 name = "impl-tools"
-version = "0.11.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ae314a99afb5821e2fda288387546d4a04aace674551e854e6216b892ec3208"
-dependencies = [
- "autocfg",
- "impl-tools-lib 0.11.4",
- "proc-macro-error2",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "impl-tools"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06c8567c75b167cdda5ecee024da9cc9581d41bd52460e2e0e768967972aeef1"
@@ -3111,18 +3009,6 @@ dependencies = [
  "impl-tools-lib 0.13.0",
  "proc-macro-error3",
  "syn 3.0.9",
-]
-
-[[package]]
-name = "impl-tools-lib"
-version = "0.11.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab699036df31c1f7d3561bfa6e9cb9bc3bb0fd2e2cd9bf121c31cb961d049ddf"
-dependencies = [
- "proc-macro-error2",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -3342,9 +3228,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93f50113171a713f4a4231ef82eb26703607139b35dcb56241f0ceab2ae1f7d8"
 dependencies = [
  "cpubits",
- "ecdsa 0.17.0",
- "elliptic-curve 0.14.3",
- "primeorder 0.14.0",
+ "ecdsa",
+ "elliptic-curve",
+ "primeorder",
  "sha2 0.11.1",
  "wnaf",
 ]
@@ -3366,6 +3252,17 @@ checksum = "d8f198d1db720e4940b5a493201d199d9f24f568f8f746bd13706243a2f71598"
 dependencies = [
  "cfg-if 1.0.5",
  "cpufeatures 0.3.1",
+]
+
+[[package]]
+name = "landlock"
+version = "0.4.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "03795bb5dba9d001e861618f7301289e3ad0bb146d0a8192ff5fd8b06d069087"
+dependencies = [
+ "enumflags2",
+ "libc",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3476,30 +3373,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "ml-dsa"
-version = "0.1.2"
+name = "ml-dsa-lean"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6f6d49c3f3f0e10e18ca975ffda66f8da0ec36521c1d911adcbc521bf0743f5c"
-dependencies = [
- "crypto-common 0.2.2",
- "ctutils",
- "hybrid-array",
- "module-lattice",
- "pkcs8 0.11.0",
- "shake",
- "signature 3.0.0",
-]
-
-[[package]]
-name = "module-lattice"
-version = "0.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4a1e412c8ee83a1c678f427806219c49c96b2511b9f07497514f0e43fb26155"
-dependencies = [
- "ctutils",
- "hybrid-array",
- "num-traits",
-]
+checksum = "6392301b8d61365b4479a144b31dc5f50372558f5e732ddf4c038f617ec26dbd"
 
 [[package]]
 name = "multi-token-receiver-stub"
@@ -3550,9 +3427,9 @@ dependencies = [
 
 [[package]]
 name = "near-config-utils"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f996658e5fb9e04a004959f8f8f9cf551c79d19b994ecf10ce9b646e2316e3a5"
+checksum = "f0fcee9de31eb397e8a135e6aab3ac7939492a19644bbd679fb4cd08f07e3d2a"
 dependencies = [
  "anyhow",
  "json_comments",
@@ -3562,18 +3439,18 @@ dependencies = [
 
 [[package]]
 name = "near-contract-standards"
-version = "5.30.0"
+version = "5.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea737f770ef1dc8f55325ed2200c554f26c14d65e36c4c1342f6878365f1fd11"
+checksum = "b8f205569851301fe2d84207debd9b3ed25c7c88853ab8ecfe93d40e1afa4438"
 dependencies = [
  "near-sdk",
 ]
 
 [[package]]
 name = "near-crypto"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "005b94f435d5e02552a238f1d53011b8251efdd9f3438cb318879680b335b878"
+checksum = "9afcfd8384e5513fdd01c575d44d90b4880bbd51fb7d08cc66713207075c638c"
 dependencies = [
  "aws-lc-rs",
  "blake2",
@@ -3604,21 +3481,22 @@ checksum = "b8fd0822ff3a82bdccda49b787cb11530512a929bfd13fd0d9fbd510b6360200"
 
 [[package]]
 name = "near-digest"
-version = "0.1.4"
+version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8fe4cf64baeae787fa7b4e88f581b716d2d8c63c03489fdfe63f1b0ae8e9dfd6"
+checksum = "24b9d7e35c0de8cc8113cdf2b9111bc7fa7afd3164e97391146c7ac3a81b87b2"
 dependencies = [
  "digest 0.11.3",
  "impl-tools 0.12.0",
  "near-sdk-env",
+ "sha2 0.11.1",
  "sha3 0.11.0",
 ]
 
 [[package]]
 name = "near-fmt"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de5d049e38ec800cd0fdf51b23adba0d9e7bdabf4b35799af3d1faee98a7bbd8"
+checksum = "7f5a87b4e144be8a4703d2410da307d2c4325271d1771171c4589df2cd25e554"
 dependencies = [
  "near-primitives-core",
 ]
@@ -3651,9 +3529,9 @@ dependencies = [
 
 [[package]]
 name = "near-global-contracts"
-version = "0.3.2"
+version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d5312a3e836e448bc0f1b9fa758d1e5926e741c78783f7bceb2a909f65b1205"
+checksum = "d6612f2cb4f35a79975bdb79924586ca72c27db42f4f12ed3b2b269c1737eca2"
 dependencies = [
  "arbitrary",
  "borsh",
@@ -3666,6 +3544,7 @@ dependencies = [
  "near-primitives-core",
  "near-sdk-core",
  "near-sdk-env",
+ "near-sys",
  "schemars 0.8.22",
  "serde",
  "serde_with",
@@ -3674,12 +3553,11 @@ dependencies = [
 
 [[package]]
 name = "near-kit"
-version = "0.34.0"
+version = "0.35.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b472fce219f03e1d9cdf6bfac264e876d2abdfdd03c95dafe8b08be9eccb8af"
+checksum = "8d7130b26978aaf97392ec8724b2a19499c3fee17970fe8840597db43ed40f53"
 dependencies = [
  "base64 0.23.1",
- "borsh",
  "gloo-timers",
  "hyper",
  "near-kit-macros",
@@ -3694,9 +3572,9 @@ dependencies = [
 
 [[package]]
 name = "near-kit-macros"
-version = "0.16.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "156790b67e5a25e8340e7ccfe0937fc31c9996c23fa01a5bafa4536a488174cf"
+checksum = "5b4d55ddc066dfa97c1055c4836a4cbdc7a4bbbe315130ae1d188fd08261a9dd"
 dependencies = [
  "proc-macro-crate 3.5.0",
  "proc-macro2",
@@ -3706,9 +3584,9 @@ dependencies = [
 
 [[package]]
 name = "near-kit-primitives"
-version = "0.34.0"
+version = "0.35.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "711accd6ae9ee5697d3275e3710b4167fce19d9956a99747276c40839984fecc"
+checksum = "c537c8172646324024335c72003917e5bbb87f72d54cd279f97107c96484970f"
 dependencies = [
  "base64 0.23.1",
  "borsh",
@@ -3716,9 +3594,8 @@ dependencies = [
  "ed25519-dalek 3.0.0",
  "getrandom 0.4.3",
  "hex",
- "js-sys",
  "k256",
- "ml-dsa",
+ "ml-dsa-lean",
  "near-account-id",
  "near-gas",
  "near-global-contracts",
@@ -3736,9 +3613,9 @@ dependencies = [
 
 [[package]]
 name = "near-kit-sandbox"
-version = "0.34.0"
+version = "0.35.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa7e40a17694f595acebd12a66494d8cf0415bf686ebaa600056971643baec86"
+checksum = "f1e7b3e069dd25798282fafcdf7b19eddd945b391b94e79da92162b5861c45e2"
 dependencies = [
  "libc",
  "near-kit",
@@ -3765,9 +3642,9 @@ dependencies = [
 
 [[package]]
 name = "near-parameters"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e69ee1681e87a51856ab87b9ddb3612f601da99d07bbb6385d4790331c720f88"
+checksum = "994d7bafa13c163659060718112b783d27e8a87982d906ac6f3727b96ca346c0"
 dependencies = [
  "borsh",
  "enum-map",
@@ -3809,9 +3686,9 @@ dependencies = [
 
 [[package]]
 name = "near-primitives"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "60c556545c94f4dabb08deb7ccce80841a8f07bea11973ff01ea1a41c8bab223"
+checksum = "aab9c8dce24d3256af46e7698ceab31039d597fa17d951d6aae7d9060f08fd37"
 dependencies = [
  "arbitrary",
  "base64 0.21.7",
@@ -3820,7 +3697,6 @@ dependencies = [
  "bytes",
  "bytesize",
  "chrono",
- "derive_builder",
  "derive_more",
  "easy-ext",
  "enum-map",
@@ -3850,9 +3726,9 @@ dependencies = [
 
 [[package]]
 name = "near-primitives-core"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3259e583cd5e17c8ba1b3b98ea37f4e5c32bd98d39d121c9785798e5e9d7672e"
+checksum = "732e563853300b10a872ec1cfb70517979b2c717acd844dd8ea9485e74510e50"
 dependencies = [
  "arbitrary",
  "base64 0.21.7",
@@ -3866,7 +3742,6 @@ dependencies = [
  "near-token",
  "num-rational 0.3.2",
  "serde",
- "serde_repr",
  "serde_with",
  "sha2 0.10.9",
  "thiserror 2.0.21",
@@ -3874,15 +3749,15 @@ dependencies = [
 
 [[package]]
 name = "near-schema-checker-core"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "036fe950d97411c874089cfc230545b8cfaba82967920e9ad567ef8eadd22b14"
+checksum = "dd4f97bd2713ea9ba64532bd253bbf053a2ebce169abda9c2560ba1efb05c8ef"
 
 [[package]]
 name = "near-schema-checker-lib"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c51a6866a3ee7a7b5435852682478bc147ac00875659702ab8ac3cac7b78c995"
+checksum = "e00b5f536ed55e883f69d16b49a8e6aa6ce3e88e6d8bf65c52922e2766f463c6"
 dependencies = [
  "near-schema-checker-core",
  "near-schema-checker-macro",
@@ -3890,21 +3765,20 @@ dependencies = [
 
 [[package]]
 name = "near-schema-checker-macro"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0b0b79907445a4b5ae5f1838b3e635b90b6fc685f900944865fd380b20fe613"
+checksum = "64828309e6882a0ec7f6438f611b915834eda16003d5e00383a91441d352d9fc"
 
 [[package]]
 name = "near-sdk"
-version = "5.30.0"
+version = "5.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "acec3bc38c787ca01423037c5fe505fbd0f0cf880706b2001cdf67cf2cf3855d"
+checksum = "aa4f77edd8493c879c71f15f904cd0b673db85c16269e59ebe2d1ab6700ea993"
 dependencies = [
  "base64 0.22.1",
  "borsh",
  "bs58 0.5.1",
  "ed25519-dalek 2.2.0",
- "hex",
  "hex-literal",
  "near-abi",
  "near-account-id",
@@ -3921,7 +3795,7 @@ dependencies = [
  "near-token",
  "near-vm-runner",
  "once_cell",
- "p256 0.14.0",
+ "p256",
  "schemars 0.8.22",
  "serde",
  "serde_json",
@@ -3932,10 +3806,11 @@ dependencies = [
 
 [[package]]
 name = "near-sdk-core"
-version = "4.4.1"
+version = "4.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "808019cb5ecbaac3b9856018bb5a48c4b612bf20d9a94d633038ce204a8ac11a"
+checksum = "37b02c6938714bbc613bfc9a7149cf462a926eea8064f7b2448e0902ffa30a24"
 dependencies = [
+ "arbitrary",
  "base64 0.22.1",
  "borsh",
  "bs58 0.5.1",
@@ -3958,21 +3833,21 @@ dependencies = [
 
 [[package]]
 name = "near-sdk-env"
-version = "0.1.8"
+version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ef675a82413fc8945d985a2d577769dc016db4988ce7df29d6113972d902dc7"
+checksum = "7cc1440c60d469cb5c74ad20a0768fd2340f806fc49bd661974788fd63dfd668"
 dependencies = [
  "near-sys",
- "ripemd 0.1.3",
+ "ripemd 0.2.0",
  "sha2 0.11.1",
  "sha3 0.11.0",
 ]
 
 [[package]]
 name = "near-sdk-macros"
-version = "5.30.0"
+version = "5.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93ff90cda89904459f69508790aa25d044221f372acafe3fddb13c10a5f1dc0a"
+checksum = "d88774e087a00ceea694b2ccb28a4e73a9703adba33aceebd242241d3857543d"
 dependencies = [
  "Inflector",
  "darling 0.20.11",
@@ -3980,28 +3855,27 @@ dependencies = [
  "quote",
  "serde",
  "serde_json",
- "strum 0.26.3",
  "strum_macros 0.26.4",
  "syn 2.0.119",
 ]
 
 [[package]]
 name = "near-stdx"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6264b24392c3ba03ef27f5a0962481d6b1f14906f543f342999592d75eff6dd7"
+checksum = "8c1b8c8ae84b204a0e94b9fc2f4a1945b87bbb25addb14b8df56f322623d51b3"
 
 [[package]]
 name = "near-sys"
-version = "0.4.0"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "253a0b1ea647a92252d4943afcbc0bf4bedba7241aaf47a9a120a56668d011d5"
+checksum = "62bc9d35dfd2f18858065ce4c6664b01b872a4210c8e9b92e229aca9dd58b918"
 
 [[package]]
 name = "near-time"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8bf80d38850a6a5cf368c6cde070a000b975069a3273126224dea4230a1e48c"
+checksum = "0632a6e60063552e99b237b6bda9f3f8aac2eb0e9b693398b54502b59f9847d0"
 dependencies = [
  "parking_lot",
  "serde",
@@ -4022,9 +3896,9 @@ dependencies = [
 
 [[package]]
 name = "near-vm-runner"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a6235064dd97ad2a37d05cc16bb88ec1cb6b2b0dca0da85cc44e67ae85bd31d"
+checksum = "328e7b33b5b2e2914ef2c4991cfac73c75f72967edb69a5875b815fdb48786ff"
 dependencies = [
  "blst",
  "borsh",
@@ -4032,6 +3906,8 @@ dependencies = [
  "dashmap",
  "ed25519-dalek 2.2.0",
  "enum-map",
+ "landlock",
+ "libc",
  "lru",
  "near-crypto",
  "near-parameters",
@@ -4039,7 +3915,7 @@ dependencies = [
  "near-schema-checker-lib",
  "near-stdx",
  "num-rational 0.3.2",
- "p256 0.13.2",
+ "p256",
  "parking_lot",
  "rand 0.8.8",
  "ripemd 0.1.3",
@@ -4217,26 +4093,14 @@ dependencies = [
 
 [[package]]
 name = "p256"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c9863ad85fa8f4460f9c48cb909d38a0d689dba1f6f6988a5e3e0d31071bcd4b"
-dependencies = [
- "ecdsa 0.16.9",
- "elliptic-curve 0.13.8",
- "primeorder 0.13.6",
- "sha2 0.10.9",
-]
-
-[[package]]
-name = "p256"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2c9239b2dbc807adbbe147e8cf72ea7450c3a0aabe62cb8e75ff4ec22e1f72a"
 dependencies = [
- "ecdsa 0.17.0",
- "elliptic-curve 0.14.3",
+ "ecdsa",
+ "elliptic-curve",
  "primefield",
- "primeorder 0.14.0",
+ "primeorder",
  "sha2 0.11.1",
 ]
 
@@ -4419,7 +4283,7 @@ version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c555a6e4eb7d4e158fcb028c835c3b8642206ddc279b5c6b202ef9a8bdb592f4"
 dependencies = [
- "crypto-bigint 0.7.10",
+ "crypto-bigint",
  "crypto-common 0.2.2",
  "ff 0.14.0",
  "rand_core 0.10.1",
@@ -4429,20 +4293,11 @@ dependencies = [
 
 [[package]]
 name = "primeorder"
-version = "0.13.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "353e1ca18966c16d9deb1c69278edbc5f194139612772bd9537af60ac231e1e6"
-dependencies = [
- "elliptic-curve 0.13.8",
-]
-
-[[package]]
-name = "primeorder"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06"
 dependencies = [
- "elliptic-curve 0.14.3",
+ "elliptic-curve",
  "once_cell",
  "primefield",
  "serdect",
@@ -4478,32 +4333,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "proc-macro-error-attr2"
-version = "2.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "96de42df36bb9bba5542fe9f1a054b8cc87e172759a1868aa05c1f3acc89dfc5"
-dependencies = [
- "proc-macro2",
- "quote",
-]
-
-[[package]]
 name = "proc-macro-error-attr3"
 version = "3.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e564d14133360e1ae169ffde5da25881b5fa47261665b8e5713c212c27799da"
 dependencies = [
- "proc-macro2",
- "quote",
-]
-
-[[package]]
-name = "proc-macro-error2"
-version = "2.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "11ec05c52be0a07b08061f7dd003e7d7092e0472bc731b4af7bb1ef876109802"
-dependencies = [
- "proc-macro-error-attr2",
  "proc-macro2",
  "quote",
 ]
@@ -4852,22 +4686,12 @@ dependencies = [
 
 [[package]]
 name = "rfc6979"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8dd2a808d456c4a54e300a23e9f5a67e122c3024119acbfd73e3bf664491cb2"
-dependencies = [
- "hmac 0.12.1",
- "subtle",
-]
-
-[[package]]
-name = "rfc6979"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4a459cddafb3fe76b31fd8f1108007566c40301feb64dc7b54656eb7388172b"
 dependencies = [
- "crypto-bigint 0.7.10",
- "hmac 0.13.0",
+ "crypto-bigint",
+ "hmac",
 ]
 
 [[package]]
@@ -5139,25 +4963,11 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "sec1"
-version = "0.7.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3e97a565f76233a6003f9f5c54be1d9c5bdfa3eccfb189469f11ec4901c47dc"
-dependencies = [
- "base16ct 0.2.0",
- "der 0.7.10",
- "generic-array",
- "pkcs8 0.10.2",
- "subtle",
- "zeroize",
-]
-
-[[package]]
-name = "sec1"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d56d437c2f19203ce5f7122e507831de96f3d2d4d3be5af44a0b0a09d8a80e4d"
 dependencies = [
- "base16ct 1.0.0",
+ "base16ct",
  "ctutils",
  "der 0.8.3",
  "hybrid-array",
@@ -5218,9 +5028,9 @@ dependencies = [
 
 [[package]]
 name = "serde"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
@@ -5250,18 +5060,18 @@ dependencies = [
 
 [[package]]
 name = "serde_core"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
 dependencies = [
  "serde_derive",
 ]
 
 [[package]]
 name = "serde_derive"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5281,9 +5091,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash",
  "indexmap 2.14.2",
@@ -5379,7 +5189,7 @@ version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "66cf8fedced2fcf12406bcb34223dffb92eaf34908ede12fed414c82b7f00b3e"
 dependencies = [
- "base16ct 1.0.0",
+ "base16ct",
  "serde",
 ]
 
@@ -5437,17 +5247,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "shake"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09057cb2149ad4cbd2da1e26b351f9a4c354219421229c69c3063e6f61947c4a"
-dependencies = [
- "digest 0.11.3",
- "keccak 0.2.2",
- "sponge-cursor",
-]
-
-[[package]]
 name = "sharded-slab"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5488,7 +5287,6 @@ version = "2.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de"
 dependencies = [
- "digest 0.10.7",
  "rand_core 0.6.4",
 ]
 
@@ -5647,21 +5445,6 @@ dependencies = [
 
 [[package]]
 name = "strum"
-version = "0.25.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "290d54ea6f91c969195bdbcd7442c8c2a2ba87da8bf60a7ee86a235d4bc1e125"
-dependencies = [
- "strum_macros 0.25.3",
-]
-
-[[package]]
-name = "strum"
-version = "0.26.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8fec0f0aef304996cf250b31b5a10dee7980c85da9d759361292b8bca5a18f06"
-
-[[package]]
-name = "strum"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9628de9b8791db39ceda2b119bbe13134770b56c138ec1d3af810d045c04f9bd"
@@ -5680,19 +5463,6 @@ dependencies = [
  "quote",
  "rustversion",
  "syn 1.0.109",
-]
-
-[[package]]
-name = "strum_macros"
-version = "0.25.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23dc1fa9ac9c169a78ba62f0b841814b7abae11bdd047b9c58f893439e309ea0"
-dependencies = [
- "heck 0.4.1",
- "proc-macro2",
- "quote",
- "rustversion",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -5968,54 +5738,54 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tlb"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbe6584645f987d8ad0ea4f8a356098983363f39212a1b66d5fb475c42361b69"
+checksum = "a4595b30022c0783d0c16f85cba214c68da55ae537b7b89abc8cf4a91d5d3ade"
 dependencies = [
  "arbitrary",
  "array-util",
- "base64 0.21.7",
+ "base64 0.23.1",
  "bitvec",
  "crc",
  "digest 0.11.3",
  "hex",
- "impl-tools 0.11.4",
+ "impl-tools 0.13.0",
  "sha2 0.11.1",
  "tlbits",
 ]
 
 [[package]]
 name = "tlb-ton"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21f3236eba716e899a318aa5c3c14ee3fed630aaebd2411f4173fb480eea3eeb"
+checksum = "59cc4fd65fbbbd823097af6f642f05984055cd7a50914d99e3f27464d819cd8f"
 dependencies = [
  "arbitrary",
  "arbitrary_with",
- "base64 0.21.7",
+ "base64 0.23.1",
  "crc",
  "digest 0.11.3",
  "hex",
- "impl-tools 0.11.4",
+ "impl-tools 0.13.0",
  "lazy_static",
  "num-bigint 0.4.8",
  "num-traits",
  "schemars 0.8.22",
  "serde_with",
- "strum 0.25.0",
+ "strum 0.28.0",
  "tlb",
 ]
 
 [[package]]
 name = "tlbits"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0e75274064dd8a0ba4c6f2f36d3b211921f33dd27f1651214e5ff57dea73b59"
+checksum = "fee276b22121732964144fab97b3f79bf5c99e67a889d51ea0a2c178278ba580"
 dependencies = [
  "array-util",
  "bitvec",
  "either",
- "impl-tools 0.11.4",
+ "impl-tools 0.13.0",
  "num-bigint 0.4.8",
  "num-traits",
  "rustversion",
@@ -6961,27 +6731,27 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zstd"
-version = "0.13.4"
+version = "0.14.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cdb02c3132d251ab1606e9fc913a7da6c6ed08cc263df15edf082e1dc497d157"
+checksum = "465cb081cac3a28a84ef547702dba1fe0f4a9f22e4e57a0b675ceee028c2af80"
 dependencies = [
  "zstd-safe",
 ]
 
 [[package]]
 name = "zstd-safe"
-version = "7.4.0"
+version = "8.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c8ea04668f5de8d8d51051714ba560c9536519cadcdb8829bba4fe2ad159b03"
+checksum = "9b09bddd92c53b91833f4df03e0ea07e02d8367cfcd15a3b9acda94fc273f793"
 dependencies = [
  "zstd-sys",
 ]
 
 [[package]]
 name = "zstd-sys"
-version = "2.1.2+zstd.1.5.7"
+version = "2.2.0+zstd.1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "481ada9c543b2323cbb7bbdbb5249177fbf0188ed959ed2c15e4b22421c84ed3"
+checksum = "c3f4089cda6dda4dc43c43dd9f8964140064fd2f752f3da46c3a483c3c175160"
 dependencies = [
  "cc",
  "pkg-config",

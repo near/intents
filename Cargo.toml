@@ -22,7 +22,6 @@ members = [
   "crates/cli-utils",
   "crates/codec",
   "crates/crypto",
-  "crates/digest",
   "crates/io-utils",
   "crates/kdf",
   "crates/map-utils",
@@ -92,7 +91,6 @@ defuse-borsh-utils.path = "crates/borsh-utils"
 defuse-cli-utils = { path = "crates/cli-utils", default-features = false }
 defuse-codec.path = "crates/codec"
 defuse-crypto = { path = "crates/crypto", default-features = false }
-defuse-digest.path = "crates/digest"
 defuse-io-utils.path = "crates/io-utils"
 defuse-kdf = { path = "crates/kdf", default-features = false }
 
@@ -137,20 +135,21 @@ defuse-tests.path = "tests"
 
 cargo-near-build = "0.11.5"
 near-account-id = "3.0.0"
-near-contract-standards = "5.30.0"
+near-contract-standards = "5.32.1"
+near-digest = "0.1.7"
 near-gas = "0.3.7"
-near-global-contracts = "0.3.2"
-near-kit = { version = "0.34", default-features = false }
-near-kit-primitives = { version = "0.34", default-features = false }
-near-kit-sandbox = { version = "0.34", default-features = false }
+near-global-contracts = "0.3.7"
+near-kit = { version = "0.35", default-features = false }
+near-kit-primitives = { version = "0.35", default-features = false }
+near-kit-sandbox = { version = "0.35", default-features = false }
 near-plugins = "0.5.3"
-near-sdk = "5.30.0"
-near-sdk-env = "0.1.8"
+near-sdk = "5.32.1"
+near-sdk-env = "0.1.11"
 near-token = "0.3.6"
 
 anyhow = "1"
 arbitrary = "1"
-arbitrary_with = "0.3.2"
+arbitrary_with = "0.3.3"
 array-util = "1"
 async-trait = "0.1.91"
 base64 = "0.22.1"
@@ -194,7 +193,7 @@ stellar-strkey = "0.0.18"
 strum = "0.28"
 thiserror = "2"
 time = { version = "0.3.54", default-features = false }
-tlb-ton = { version = "0.11", default-features = false }
+tlb-ton = { version = "0.11.1", default-features = false }
 tokio = { version = "1.53.1", default-features = false }
 tokio-test = "0.4.5"
 tokio-util = { version = "0.7", default-features = false }

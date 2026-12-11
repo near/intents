@@ -1,14 +1,14 @@
 use anyhow::Result;
-use defuse_digest::{Digest, sha2::Sha256};
 use defuse_global_deployer::{
     AsHex, AsWrap, State as DeployerState,
     client::{GlobalDeployerContract, GlobalDeployerContractClient},
 };
+use near_digest::{Digest, sha2::Sha256};
 use near_kit::{
     AccountIdRef, Gas, NearToken, SigningNear, protocol::GlobalContractId, rpc::CheckedOutcome,
 };
 
-use crate::{extensions::FnCallTransaction, nep616::DeployDeterministicAccountExt};
+use crate::{extensions::FnCallTransaction, nep655::DeployUniversalAccountExt};
 
 pub use defuse_global_deployer as contract;
 
@@ -28,12 +28,8 @@ impl GDDeployerExt for SigningNear {
         state: DeployerState<'_>,
     ) -> Result<GlobalDeployerContractClient<Self>> {
         Ok(self.contract::<GlobalDeployerContract>(
-            self.deploy_deterministic_account(
-                global_contract_id,
-                state.as_storage(),
-                NearToken::ZERO,
-            )
-            .await?,
+            self.deploy_universal_account(global_contract_id, state.as_storage(), NearToken::ZERO)
+                .await?,
         ))
     }
 }

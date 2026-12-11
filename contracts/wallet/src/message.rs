@@ -176,8 +176,8 @@ impl RequestMessage {
     /// ```
     #[cfg(all(feature = "digest", feature = "borsh"))]
     pub fn hash(&self) -> [u8; 32] {
-        use defuse_digest::{Digest, sha3::Sha3_256};
         use digest_io::IoWrapper;
+        use near_digest::{Digest, sha3::Sha3_256};
 
         let mut hasher = IoWrapper(Sha3_256::new_with_prefix(Self::DOMAIN_SEPARATOR));
         // serialize directly to hasher
