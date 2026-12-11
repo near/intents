@@ -6,8 +6,12 @@ mod transfer;
 
 pub use self::{function_call::*, state_init::*, transfer::*};
 
-use near_gas::NearGas as Gas;
-use near_global_contracts::{StateInit, StateInitV1};
+#[cfg(feature = "borsh")]
+use ::{
+    near_gas::NearGas as Gas,
+    near_global_contracts::{UniversalStateInit, UniversalStateInitV1},
+};
+use near_global_contracts::RawStateInit;
 use near_token::NearToken;
 
 use derive_more::From;
@@ -37,8 +41,8 @@ pub enum NearAction {
     /// [`Transfer`]
     Transfer(Transfer) = 3,
 
-    /// [`DeterministicStateInit`]
-    DeterministicStateInit(DeterministicStateInit) = 11,
+    /// [`UniversalStateInitAction`]
+    UniversalStateInit(UniversalStateInitAction) = 15,
 }
 
 impl NearAction {
@@ -47,10 +51,11 @@ impl NearAction {
         match self {
             Self::FunctionCall(FunctionCall { deposit, .. })
             | Self::Transfer(Transfer { amount: deposit })
-            | Self::DeterministicStateInit(DeterministicStateInit { deposit, .. }) => *deposit,
+            | Self::UniversalStateInit(UniversalStateInitAction { deposit, .. }) => *deposit,
         }
     }
 
+    #[cfg(feature = "borsh")]
     #[inline]
     pub(crate) fn estimate_gas(&self) -> Gas {
         match self {
@@ -59,22 +64,39 @@ impl NearAction {
             // (most expensive one)
             Self::Transfer(_) => Gas::from_tgas(12),
             // estimated for state_init that fits in ZBA limits
-            Self::DeterministicStateInit(a) => a.estimate_gas(),
+            Self::UniversalStateInit(a) => a.estimate_gas(),
         }
     }
 }
 
-impl From<StateInit> for NearAction {
+#[cfg(feature = "borsh")]
+impl From<&UniversalStateInit> for NearAction {
     #[inline]
-    fn from(state_init: StateInit) -> Self {
-        DeterministicStateInit::from(state_init).into()
+    fn from(state_init: &UniversalStateInit) -> Self {
+        UniversalStateInitAction::from(state_init).into()
     }
 }
 
-impl From<StateInitV1> for NearAction {
+#[cfg(feature = "borsh")]
+impl From<UniversalStateInit> for NearAction {
     #[inline]
-    fn from(state_init: StateInitV1) -> Self {
-        StateInit::from(state_init).into()
+    fn from(state_init: UniversalStateInit) -> Self {
+        (&state_init).into()
+    }
+}
+
+#[cfg(feature = "borsh")]
+impl From<UniversalStateInitV1> for NearAction {
+    #[inline]
+    fn from(state_init: UniversalStateInitV1) -> Self {
+        UniversalStateInitAction::from(state_init).into()
+    }
+}
+
+impl From<RawStateInit> for NearAction {
+    #[inline]
+    fn from(state_init: RawStateInit) -> Self {
+        UniversalStateInitAction::from(state_init).into()
     }
 }
 
@@ -93,7 +115,7 @@ const _: () = {
                     GasWeight(a.gas_weight),
                 ),
                 Self::Transfer(a) => p.transfer(a.amount),
-                Self::DeterministicStateInit(a) => p.state_init(a.state_init, a.deposit),
+                Self::UniversalStateInit(a) => p.universal_state_init(a.state_init, a.deposit),
             }
         }
     }
@@ -101,7 +123,19 @@ const _: () = {
 
 #[cfg(feature = "near-kit")]
 const _: () = {
-    use near_kit::Action;
+    use near_kit_primitives::protocol::Action;
+
+    impl NearAction {
+        #[inline]
+        pub fn from_kit(action: Action) -> Option<Self> {
+            Some(match action {
+                Action::FunctionCall(a) => Self::FunctionCall(a.into()),
+                Action::Transfer(a) => Self::Transfer(a.into()),
+                Action::UniversalStateInit(a) => Self::UniversalStateInit(a.into()),
+                _ => return None,
+            })
+        }
+    }
 
     impl From<NearAction> for Action {
         #[inline]
@@ -109,7 +143,7 @@ const _: () = {
             match value {
                 NearAction::FunctionCall(a) => Self::FunctionCall(a.into()),
                 NearAction::Transfer(a) => Self::Transfer(a.into()),
-                NearAction::DeterministicStateInit(a) => Self::DeterministicStateInit(a.into()),
+                NearAction::UniversalStateInit(a) => Self::UniversalStateInit(a.into()),
             }
         }
     }

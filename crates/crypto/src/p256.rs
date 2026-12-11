@@ -1,3 +1,5 @@
+//! P256 (a.k.a. secp256r1) Elliptic Curve Digital Signature Algorithm
+
 pub use p256;
 use p256::{
     Sec1Point,
@@ -48,6 +50,7 @@ impl Curve for P256 {
 
 #[cfg(feature = "signing")]
 const _: () = {
+    use futures_util::future;
     use p256::ecdsa::{self, SigningKey};
 
     use crate::Signer;
@@ -64,16 +67,20 @@ const _: () = {
         /// function).
         ///
         /// If given prehash is of different length, an error will be returned.
-        async fn sign(&self, prehash: &[u8]) -> Result<<P256 as Curve>::Signature, Self::Error> {
-            let prehash: &[u8; 32] = prehash
-                .try_into()
-                .map_err(|_| ecdsa::Error::from_source("prehash must be 32-bytes long"))?;
+        #[inline]
+        fn sign(
+            &self,
+            prehash: &[u8],
+        ) -> impl Future<Output = Result<<P256 as Curve>::Signature, Self::Error>> + Send {
+            let Ok(prehash) = <&[u8; 32]>::try_from(prehash) else {
+                return future::err(ecdsa::Error::from_source("prehash must be 32 bytes long"));
+            };
 
             let signature = self.sign_prehash_recoverable(prehash).0;
             // Signature is **not** automatically normalized to be low-S
             // form, since `<p256::NistP256 as EcdsaCurve>::NORMALIZE_S`
             // is not set. So, we need to normalize ourselves:
-            Ok(signature.normalize_s())
+            future::ok(signature.normalize_s())
         }
     }
 };
@@ -95,7 +102,6 @@ const _: () = {
     cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
 )]
 #[derive(
-    Debug,
     Clone,
     Copy,
     PartialEq,
@@ -202,7 +208,6 @@ impl TryFrom<&P256UncompressedPublicKey> for VerifyingKey {
     cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
 )]
 #[derive(
-    Debug,
     Clone,
     Copy,
     PartialEq,
@@ -307,7 +312,6 @@ impl TryFrom<&P256UncompressedPublicKey> for P256CompressedPublicKey {
     cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
 )]
 #[derive(
-    Debug,
     Clone,
     Copy,
     PartialEq,
@@ -371,7 +375,7 @@ impl TryFrom<&P256Signature> for Signature {
 #[cfg(feature = "fmt")]
 const _: () = {
     use core::{
-        fmt::{self, Display},
+        fmt::{self, Debug, Display},
         str::FromStr,
     };
 
@@ -385,6 +389,13 @@ const _: () = {
         #[inline]
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             f.write_str(&P256::to_base58(self.0))
+        }
+    }
+
+    impl Debug for P256UncompressedPublicKey {
+        #[inline]
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            Display::fmt(self, f)
         }
     }
 
@@ -404,6 +415,13 @@ const _: () = {
         }
     }
 
+    impl Debug for P256CompressedPublicKey {
+        #[inline]
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            Display::fmt(self, f)
+        }
+    }
+
     impl FromStr for P256CompressedPublicKey {
         type Err = ParseCurveError;
 
@@ -417,6 +435,13 @@ const _: () = {
         #[inline]
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             f.write_str(&P256::to_base58(self.0))
+        }
+    }
+
+    impl Debug for P256Signature {
+        #[inline]
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            Display::fmt(self, f)
         }
     }
 

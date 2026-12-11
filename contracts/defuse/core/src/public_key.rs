@@ -10,7 +10,7 @@ use defuse_crypto::{
     p256::{P256, P256UncompressedPublicKey},
     secp256k1::{Secp256k1, Secp256k1UncompressedPublicKey},
 };
-use defuse_digest::{Digest, sha3::Keccak256};
+use near_digest::{Digest, sha3::Keccak256};
 use serde_with::{DeserializeFromStr, SerializeDisplay};
 
 use crate::{AccountId, AccountIdRef};
@@ -200,7 +200,7 @@ const _: () = {
 
 #[cfg(feature = "near-kit")]
 const _: () = {
-    use near_kit::types::PublicKey as NearPublicKey;
+    use near_kit::signer::PublicKey as NearPublicKey;
 
     #[allow(clippy::fallible_impl_from)] // this is used only in tests
     impl From<NearPublicKey> for PublicKey {

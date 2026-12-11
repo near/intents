@@ -1,0 +1,42 @@
+use anyhow::Result;
+use near_kit::{
+    AccountId, NearToken, SigningNear,
+    protocol::{Action, GlobalContractId, UniversalStateInit, UniversalStateInitV1},
+};
+
+use std::collections::BTreeMap;
+
+pub trait DeployUniversalAccountExt {
+    /// Deploy a new global contract instance via `UniversalStateInit`.
+    async fn deploy_universal_account(
+        &self,
+        global_contract_id: GlobalContractId,
+        state: impl Into<BTreeMap<Vec<u8>, Vec<u8>>>,
+        deposit: NearToken,
+    ) -> Result<AccountId>;
+}
+
+impl DeployUniversalAccountExt for SigningNear {
+    async fn deploy_universal_account(
+        &self,
+        global_contract_id: GlobalContractId,
+        state: impl Into<BTreeMap<Vec<u8>, Vec<u8>>>,
+        deposit: NearToken,
+    ) -> Result<AccountId> {
+        let si = UniversalStateInit::V1(
+            UniversalStateInitV1::default()
+                .with_code(global_contract_id)
+                .with_data(state.into()),
+        )
+        .to_raw();
+
+        let account_id = si.derive_account_id_unchecked();
+
+        self.transaction(&account_id)
+            .add_action(Action::universal_state_init(si, deposit))
+            .await?
+            .checked()?;
+
+        Ok(account_id)
+    }
+}

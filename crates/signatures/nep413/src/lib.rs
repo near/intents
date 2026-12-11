@@ -5,9 +5,9 @@ use core::fmt::Display;
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use defuse_crypto::Curve;
-use defuse_digest::{Digest, sha2::Sha256};
 use defuse_nep461::{OffchainMessage, SignedMessageNep};
 use digest_io::IoWrapper;
+use near_digest::{Digest, sha2::Sha256};
 
 /// [NEP-413](https://github.com/near/NEPs/blob/master/neps/nep-0413.md)
 /// Offchain Signing Standard
@@ -117,7 +117,7 @@ impl Nep413Payload {
 
 #[cfg(feature = "near-kit")]
 const _: () = {
-    impl From<Nep413Payload> for near_kit::nep413::SignMessageParams {
+    impl From<Nep413Payload> for near_kit_primitives::standards::nep413::SignMessageParams {
         #[inline]
         fn from(payload: Nep413Payload) -> Self {
             Self {

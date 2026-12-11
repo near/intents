@@ -1,3 +1,5 @@
+//! Secp256k1 (a.k.a. k256) Elliptic Curve Digital Signature Algorithm
+
 pub use k256;
 
 use k256::{
@@ -101,6 +103,7 @@ impl RecoverableCurve for Secp256k1 {
 
 #[cfg(feature = "signing")]
 const _: () = {
+    use futures_util::{TryFutureExt, future};
     use k256::ecdsa::{Error, SigningKey};
 
     use crate::{RecoverableSigner, Signer};
@@ -117,13 +120,13 @@ const _: () = {
         /// function).
         ///
         /// If given prehash is of different length, an error will be returned.
-        async fn sign(
+        #[inline]
+        fn sign(
             &self,
             prehash: &[u8],
-        ) -> Result<<Secp256k1 as Curve>::Signature, Self::Error> {
-            RecoverableSigner::sign_recoverable(self, prehash)
-                .await
-                .map(|s| s.0)
+        ) -> impl Future<Output = Result<<Secp256k1 as Curve>::Signature, Self::Error>> + Send
+        {
+            RecoverableSigner::sign_recoverable(self, prehash).map_ok(|s| s.0)
         }
     }
 
@@ -132,23 +135,26 @@ const _: () = {
         /// function) and return a signature along with recovery id.
         ///
         /// If given prehash is of different length, an error will be returned.
-        async fn sign_recoverable(
+        #[inline]
+        fn sign_recoverable(
             &self,
             prehash: &[u8],
-        ) -> Result<
-            (
-                <Secp256k1 as Curve>::Signature,
-                <Secp256k1 as RecoverableCurve>::RecoveryId,
-            ),
-            Self::Error,
-        > {
-            let prehash: &[u8; 32] = prehash
-                .try_into()
-                .map_err(|_| Error::from_source("prehash must be 32 bytes long"))?;
+        ) -> impl Future<
+            Output = Result<
+                (
+                    <Secp256k1 as Curve>::Signature,
+                    <Secp256k1 as RecoverableCurve>::RecoveryId,
+                ),
+                Self::Error,
+            >,
+        > + Send {
+            let Ok(prehash) = <&[u8; 32]>::try_from(prehash) else {
+                return future::err(Error::from_source("prehash must be 32 bytes long"));
+            };
 
             // Signature is automatically normalized to be low-S form, since
             // `<k256::Secp256k1 as EcdsaCurve>::NORMALIZE_S` is set.
-            Ok(self.sign_prehash_recoverable(prehash))
+            future::ok(self.sign_prehash_recoverable(prehash))
         }
     }
 };
@@ -170,7 +176,6 @@ const _: () = {
     cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
 )]
 #[derive(
-    Debug,
     Clone,
     Copy,
     PartialEq,
@@ -295,7 +300,6 @@ impl TryFrom<&Secp256k1UncompressedPublicKey> for Secp256k1CompressedPublicKey {
     cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
 )]
 #[derive(
-    Debug,
     Clone,
     Copy,
     PartialEq,
@@ -398,7 +402,6 @@ impl TryFrom<&Secp256k1CompressedPublicKey> for Secp256k1UncompressedPublicKey {
     cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
 )]
 #[derive(
-    Debug,
     Clone,
     Copy,
     PartialEq,
@@ -477,7 +480,6 @@ impl TryFrom<&Secp256k1Signature> for Signature {
     cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
 )]
 #[derive(
-    Debug,
     Clone,
     Copy,
     PartialEq,
@@ -574,7 +576,7 @@ impl TryFrom<&Secp256k1RecoverableSignature> for Signature {
 #[cfg(feature = "fmt")]
 const _: () = {
     use core::{
-        fmt::{self, Display},
+        fmt::{self, Debug, Display},
         str::FromStr,
     };
 
@@ -588,6 +590,13 @@ const _: () = {
         #[inline]
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             f.write_str(&Secp256k1::to_base58(self.0))
+        }
+    }
+
+    impl Debug for Secp256k1CompressedPublicKey {
+        #[inline]
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            Display::fmt(self, f)
         }
     }
 
@@ -607,6 +616,13 @@ const _: () = {
         }
     }
 
+    impl Debug for Secp256k1UncompressedPublicKey {
+        #[inline]
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            Display::fmt(self, f)
+        }
+    }
+
     impl FromStr for Secp256k1UncompressedPublicKey {
         type Err = ParseCurveError;
 
@@ -623,6 +639,13 @@ const _: () = {
         }
     }
 
+    impl Debug for Secp256k1Signature {
+        #[inline]
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            Display::fmt(self, f)
+        }
+    }
+
     impl FromStr for Secp256k1Signature {
         type Err = ParseCurveError;
 
@@ -636,6 +659,13 @@ const _: () = {
         #[inline]
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             f.write_str(&Secp256k1::to_base58(self.0))
+        }
+    }
+
+    impl Debug for Secp256k1RecoverableSignature {
+        #[inline]
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            Display::fmt(self, f)
         }
     }
 

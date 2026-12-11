@@ -2,7 +2,7 @@
 
 #[cfg(feature = "access-keys")]
 pub mod access_keys;
-#[cfg(feature = "near-kit")]
+#[cfg(feature = "client")]
 pub mod client;
 mod message;
 #[cfg(feature = "resolver")]
@@ -14,7 +14,6 @@ use near_account_id::AccountId;
 
 /// A smart-contract implementing NEP-641 interface.
 pub trait AuthResolver {
-    #[allow(clippy::doc_markdown)]
     /// A view-method to resolve [offchain](#offchain-only) authorization according to NEP-641.
     ///
     /// The implementation SHOULD resolve given `authorization` blob along with [`path`](#path)

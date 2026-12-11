@@ -1,18 +1,20 @@
-use defuse_sandbox::extensions::{
-    acl::AccessControllableExt,
-    defuse::{
-        DefuseExt, DefuseSignerExt,
-        contract::Role,
-        core::{
-            intents::tokens::FtWithdraw,
-            token_id::{TokenId, nep141::Nep141TokenId},
+use defuse_sandbox::{
+    extensions::{
+        acl::AccessControllableExt,
+        defuse::{
+            DefuseExt, DefuseSignerExt,
+            contract::Role,
+            core::{
+                intents::tokens::FtWithdraw,
+                token_id::{TokenId, nep141::Nep141TokenId},
+            },
+            tokens::{DepositAction, DepositMessage, ExecuteIntents},
         },
-        tokens::{DepositAction, DepositMessage, ExecuteIntents},
+        mt::Mt,
+        poa::PoAFactoryExt,
     },
-    mt::{Mt, MtBalanceOfArgs},
-    poa::PoAFactoryExt,
+    kit::{json_types::U128, standards::FungibleToken},
 };
-use near_sdk::json_types::U128;
 use rstest::rstest;
 
 use crate::tests::defuse::env::{Env, env};
@@ -33,10 +35,7 @@ async fn deposit_withdraw(#[future(awt)] env: Env) {
 
     assert_eq!(
         env.contract::<Mt>(env.defuse.contract_id())
-            .mt_balance_of(MtBalanceOfArgs {
-                account_id: user.account_id(),
-                token_id: &ft_id,
-            })
+            .mt_balance_of(user.account_id(), &ft_id)
             .await
             .unwrap()
             .0,
@@ -62,10 +61,7 @@ async fn deposit_withdraw(#[future(awt)] env: Env) {
         async {
             assert_eq!(
                 env.contract::<Mt>(env.defuse.contract_id())
-                    .mt_balance_of(MtBalanceOfArgs {
-                        account_id: user.account_id(),
-                        token_id: &ft_id,
-                    })
+                    .mt_balance_of(user.account_id(), &ft_id)
                     .await
                     .unwrap()
                     .0,
@@ -73,7 +69,7 @@ async fn deposit_withdraw(#[future(awt)] env: Env) {
             );
         },
         async {
-            assert_eq!(ft.balance_of(user.account_id()).await.unwrap().raw(), 1000);
+            assert_eq!(ft.balance_of(user.account_id()).await.unwrap(), 1000);
         },
     );
 }
@@ -101,15 +97,12 @@ async fn poa_deposit(#[future(awt)] env: Env) {
 
     futures::join!(
         async {
-            assert_eq!(ft.balance_of(user.account_id()).await.unwrap().raw(), 0);
+            assert_eq!(ft.balance_of(user.account_id()).await.unwrap(), 0);
         },
         async {
             assert_eq!(
                 env.contract::<Mt>(env.defuse.contract_id())
-                    .mt_balance_of(MtBalanceOfArgs {
-                        account_id: user.account_id(),
-                        token_id: &ft_id,
-                    })
+                    .mt_balance_of(user.account_id(), &ft_id)
                     .await
                     .unwrap()
                     .0,
@@ -159,11 +152,11 @@ async fn deposit_withdraw_intent(#[future(awt)] env: Env) {
         .unwrap();
 
     assert_eq!(
-        user.ft(ft.contract_id())
-            .unwrap()
+        user.contract::<FungibleToken>(ft.contract_id())
             .transfer_call(
                 env.defuse.contract_id(),
                 1000u128,
+                None,
                 DepositMessage {
                     receiver_id: user.account_id().clone(),
                     action: Some(DepositAction::Execute(ExecuteIntents {
@@ -185,15 +178,12 @@ async fn deposit_withdraw_intent(#[future(awt)] env: Env) {
     let ft_id = TokenId::from(Nep141TokenId::new(ft.contract_id().clone())).to_string();
     futures::join!(
         async {
-            assert_eq!(ft.balance_of(user.account_id()).await.unwrap().raw(), 0);
+            assert_eq!(ft.balance_of(user.account_id()).await.unwrap(), 0);
         },
         async {
             assert_eq!(
                 env.contract::<Mt>(env.defuse.contract_id())
-                    .mt_balance_of(MtBalanceOfArgs {
-                        account_id: user.account_id(),
-                        token_id: &ft_id,
-                    })
+                    .mt_balance_of(user.account_id(), &ft_id)
                     .await
                     .unwrap()
                     .0,
@@ -203,10 +193,7 @@ async fn deposit_withdraw_intent(#[future(awt)] env: Env) {
         async {
             assert_eq!(
                 env.contract::<Mt>(env.defuse.contract_id())
-                    .mt_balance_of(MtBalanceOfArgs {
-                        account_id: other_user.account_id(),
-                        token_id: &ft_id,
-                    })
+                    .mt_balance_of(other_user.account_id(), &ft_id)
                     .await
                     .unwrap()
                     .0,
@@ -214,10 +201,7 @@ async fn deposit_withdraw_intent(#[future(awt)] env: Env) {
             );
         },
         async {
-            assert_eq!(
-                ft.balance_of(other_user.account_id()).await.unwrap().raw(),
-                600
-            );
+            assert_eq!(ft.balance_of(other_user.account_id()).await.unwrap(), 600);
         },
     );
 }
@@ -258,11 +242,11 @@ async fn deposit_withdraw_intent_refund(#[future(awt)] env: Env) {
         .unwrap();
 
     assert_eq!(
-        user.ft(ft.contract_id())
-            .unwrap()
+        user.contract::<FungibleToken>(ft.contract_id())
             .transfer_call(
                 env.defuse.contract_id(),
                 1000u128,
+                None,
                 DepositMessage {
                     receiver_id: user.account_id().clone(),
                     action: Some(DepositAction::Execute(ExecuteIntents {
@@ -285,10 +269,7 @@ async fn deposit_withdraw_intent_refund(#[future(awt)] env: Env) {
         async {
             assert_eq!(
                 env.contract::<Mt>(env.defuse.contract_id())
-                    .mt_balance_of(MtBalanceOfArgs {
-                        account_id: user.account_id(),
-                        token_id: &ft_id,
-                    })
+                    .mt_balance_of(user.account_id(), &ft_id)
                     .await
                     .unwrap()
                     .0,
@@ -296,7 +277,7 @@ async fn deposit_withdraw_intent_refund(#[future(awt)] env: Env) {
             );
         },
         async {
-            assert_eq!(ft.balance_of(user.account_id()).await.unwrap().raw(), 1000);
+            assert_eq!(ft.balance_of(user.account_id()).await.unwrap(), 1000);
         },
     );
 }
@@ -340,10 +321,7 @@ async fn ft_force_withdraw(
         async {
             assert_eq!(
                 env.contract::<Mt>(env.defuse.contract_id())
-                    .mt_balance_of(MtBalanceOfArgs {
-                        account_id: user.account_id(),
-                        token_id: &ft_id,
-                    })
+                    .mt_balance_of(user.account_id(), &ft_id)
                     .await
                     .unwrap()
                     .0,
@@ -351,10 +329,7 @@ async fn ft_force_withdraw(
             );
         },
         async {
-            assert_eq!(
-                ft.balance_of(other_user.account_id()).await.unwrap().raw(),
-                0
-            );
+            assert_eq!(ft.balance_of(other_user.account_id()).await.unwrap(), 0);
         },
     );
 
@@ -378,7 +353,8 @@ async fn ft_force_withdraw(
                 None,
             )
             .await
-            .unwrap(),
+            .unwrap()
+            .1,
         1000
     );
 
@@ -386,10 +362,7 @@ async fn ft_force_withdraw(
         async {
             assert_eq!(
                 env.contract::<Mt>(env.defuse.contract_id())
-                    .mt_balance_of(MtBalanceOfArgs {
-                        account_id: user.account_id(),
-                        token_id: &ft_id,
-                    })
+                    .mt_balance_of(user.account_id(), &ft_id)
                     .await
                     .unwrap()
                     .0,
@@ -397,10 +370,7 @@ async fn ft_force_withdraw(
             );
         },
         async {
-            assert_eq!(
-                ft.balance_of(other_user.account_id()).await.unwrap().raw(),
-                1000
-            );
+            assert_eq!(ft.balance_of(other_user.account_id()).await.unwrap(), 1000);
         },
     );
 }
@@ -493,7 +463,7 @@ async fn ft_force_withdraw(
 //         .result()
 //         .unwrap();
 
-//     assert_eq!(ft.balance_of(user.account_id()).await.unwrap().raw(), 1000);
+//     assert_eq!(ft.balance_of(user.account_id()).await.unwrap(), 1000);
 
 //     let intents = match &expectation.intent_transfer_amount {
 //         Some(amount) => vec![
@@ -548,7 +518,7 @@ async fn ft_force_withdraw(
 //     futures::join!(
 //         async {
 //             assert_eq!(
-//                 ft.balance_of(user.account_id()).await.unwrap().raw(),
+//                 ft.balance_of(user.account_id()).await.unwrap(),
 //                 expectation.expected_sender_ft_balance
 //             );
 //         },

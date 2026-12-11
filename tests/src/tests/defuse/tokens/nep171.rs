@@ -8,17 +8,16 @@ use defuse_sandbox::{
             },
             tokens::DepositMessage,
         },
-        mt::{Mt, MtBalanceOfArgs, MtExt},
+        mt::{Mt, MtExt},
         nft::NftAdminExt,
     },
-    kit::{Final, Gas, NearToken},
+    kit::{Gas, NearToken, json_types::Base64VecU8, protocol::Action, standards::NonFungibleToken},
 };
 use defuse_test_utils::wasms::NON_FUNGIBLE_TOKEN_WASM;
 use near_contract_standards::non_fungible_token::{
     Token,
     metadata::{NFT_METADATA_SPEC, NFTContractMetadata},
 };
-use near_sdk::json_types::Base64VecU8;
 use rstest::rstest;
 use std::collections::HashMap;
 
@@ -38,8 +37,10 @@ async fn transfer_nft_to_verifier(#[future(awt)] env: Env) {
     );
 
     env.transaction(user1.account_id())
-        .transfer(NearToken::from_near(100))
+        .add_action(Action::transfer(NearToken::from_near(100)))
         .await
+        .unwrap()
+        .checked()
         .unwrap();
 
     let existing_tokens = env.mt_tokens(env.defuse.contract_id(), ..).await.unwrap();
@@ -104,17 +105,18 @@ async fn transfer_nft_to_verifier(#[future(awt)] env: Env) {
             assert_eq!(nft1.owner_id, *user2.account_id());
 
             user2
-                .nft(nft_issuer_contract.contract_id())
-                .unwrap()
+                .contract::<NonFungibleToken>(nft_issuer_contract.contract_id())
                 .transfer_call(
                     env.defuse.contract_id(),
                     nft1.token_id.clone(),
+                    None,
                     serde_json::to_string(&DepositMessage::new(user3.account_id().clone()))
                         .unwrap(),
                 )
                 .gas(Gas::from_tgas(300))
-                .wait_until::<Final>()
                 .await
+                .unwrap()
+                .checked()
                 .unwrap();
 
             let nft1_data = nft_issuer_contract
@@ -131,10 +133,7 @@ async fn transfer_nft_to_verifier(#[future(awt)] env: Env) {
             async {
                 assert_eq!(
                     env.contract::<Mt>(env.defuse.contract_id())
-                        .mt_balance_of(MtBalanceOfArgs {
-                            account_id: user2.account_id(),
-                            token_id: &nft1_mt_token_id,
-                        })
+                        .mt_balance_of(user2.account_id(), &nft1_mt_token_id)
                         .await
                         .unwrap()
                         .0,
@@ -144,10 +143,7 @@ async fn transfer_nft_to_verifier(#[future(awt)] env: Env) {
             async {
                 assert_eq!(
                     env.contract::<Mt>(env.defuse.contract_id())
-                        .mt_balance_of(MtBalanceOfArgs {
-                            account_id: user3.account_id(),
-                            token_id: &nft1_mt_token_id,
-                        })
+                        .mt_balance_of(user3.account_id(), &nft1_mt_token_id)
                         .await
                         .unwrap()
                         .0,
@@ -161,17 +157,18 @@ async fn transfer_nft_to_verifier(#[future(awt)] env: Env) {
         {
             assert_eq!(nft2.owner_id, *user3.account_id());
             user3
-                .nft(nft_issuer_contract.contract_id())
-                .unwrap()
+                .contract::<NonFungibleToken>(nft_issuer_contract.contract_id())
                 .transfer_call(
                     env.defuse.contract_id(),
                     nft2.token_id.clone(),
+                    None,
                     serde_json::to_string(&DepositMessage::new(user1.account_id().clone()))
                         .unwrap(),
                 )
                 .gas(Gas::from_tgas(300))
-                .wait_until::<Final>()
                 .await
+                .unwrap()
+                .checked()
                 .unwrap();
 
             let nft2_data = nft_issuer_contract
@@ -188,10 +185,7 @@ async fn transfer_nft_to_verifier(#[future(awt)] env: Env) {
             async {
                 assert_eq!(
                     env.contract::<Mt>(env.defuse.contract_id())
-                        .mt_balance_of(MtBalanceOfArgs {
-                            account_id: user3.account_id(),
-                            token_id: &nft2_mt_token_id,
-                        })
+                        .mt_balance_of(user3.account_id(), &nft2_mt_token_id)
                         .await
                         .unwrap()
                         .0,
@@ -201,10 +195,7 @@ async fn transfer_nft_to_verifier(#[future(awt)] env: Env) {
             async {
                 assert_eq!(
                     env.contract::<Mt>(env.defuse.contract_id())
-                        .mt_balance_of(MtBalanceOfArgs {
-                            account_id: user1.account_id(),
-                            token_id: &nft2_mt_token_id,
-                        })
+                        .mt_balance_of(user1.account_id(), &nft2_mt_token_id)
                         .await
                         .unwrap()
                         .0,
@@ -284,10 +275,7 @@ async fn transfer_nft_to_verifier(#[future(awt)] env: Env) {
             async {
                 assert_eq!(
                     env.contract::<Mt>(env.defuse.contract_id())
-                        .mt_balance_of(MtBalanceOfArgs {
-                            account_id: user3.account_id(),
-                            token_id: &nft1_mt_token_id,
-                        })
+                        .mt_balance_of(user3.account_id(), &nft1_mt_token_id)
                         .await
                         .unwrap()
                         .0,
@@ -321,10 +309,7 @@ async fn transfer_nft_to_verifier(#[future(awt)] env: Env) {
             async {
                 assert_eq!(
                     env.contract::<Mt>(env.defuse.contract_id())
-                        .mt_balance_of(MtBalanceOfArgs {
-                            account_id: user3.account_id(),
-                            token_id: &nft1_mt_token_id,
-                        })
+                        .mt_balance_of(user3.account_id(), &nft1_mt_token_id)
                         .await
                         .unwrap()
                         .0,

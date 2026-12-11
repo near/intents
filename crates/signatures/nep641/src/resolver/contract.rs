@@ -1,5 +1,5 @@
 use near_account_id::AccountId;
-use near_kit::{BlockReference, RpcError};
+use near_kit::rpc::{BlockReference, RpcError};
 #[cfg(feature = "tracing")]
 use tracing::instrument;
 
@@ -31,22 +31,24 @@ impl RpcResolver {
                     authorization,
                 })
                 .expect("JSON: serialization failed"),
+                // provide state init, if known
+                self.state_inits
+                    .get(account_id)
+                    .cloned()
+                    .map(Into::into)
+                    .as_ref(),
                 block,
-                // TODO: "pre-init" if we have StateInit for this AccountId
-                // self.state_inits.get(&account_id),
             )
             .await
             .map_err::<ResolveErrorKind, _>(|err| match err {
-                RpcError::AccountNotFound(_) | RpcError::ContractNotDeployed(_) => {
-                    ContractError::NoResolve.into()
-                }
-                RpcError::ContractPanic { message }
+                RpcError::AccountNotFound { .. }
+                | RpcError::UninitializedAccount { .. }
+                | RpcError::ContractNotDeployed { .. }
+                | RpcError::MethodNotFound { .. } => ContractError::NoResolve.into(),
+
+                RpcError::ContractPanic { message, .. }
                 | RpcError::ContractExecution { message, .. } => {
                     ContractError::Panic(message).into()
-                }
-                RpcError::FunctionCall { panic, .. } => {
-                    ContractError::Panic(panic.unwrap_or_else(|| "contract panic".to_string()))
-                        .into()
                 }
                 _ => err.into(),
             })?;

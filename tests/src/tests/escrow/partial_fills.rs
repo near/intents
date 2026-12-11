@@ -1,4 +1,5 @@
 use defuse_sandbox::{
+    account::AccountExt,
     extensions::{
         defuse::{
             core::intents::tokens::NotifyOnTransfer,
@@ -12,13 +13,17 @@ use defuse_sandbox::{
                 token_id::{TokenId, nep141::Nep141TokenId, nep245::Nep245TokenId},
             },
         },
-        mt::{Mt, MtBatchBalanceOfArgs},
+        mt::Mt,
     },
-    kit::{AccountId, AccountIdRef, Final, Gas, Near, StateInit, StateInitV1},
+    kit::{
+        AccountId, AccountIdRef, Gas, SigningNear,
+        json_types::U128,
+        protocol::{StateInit, StateInitV1},
+        standards::FungibleToken,
+    },
 };
 use futures::{TryStreamExt, stream::FuturesOrdered};
 use itertools::Itertools;
-use near_sdk::json_types::U128;
 use std::time::Duration;
 
 use rstest::rstest;
@@ -66,7 +71,12 @@ async fn partial_fills(#[future(awt)] env: Env) {
         refund_src_to: OverrideSend::default(),
         receive_dst_to: OverrideSend::default(),
         // taker_whitelist: Default::default(),
-        taker_whitelist: env.takers.iter().map(Near::account_id).cloned().collect(),
+        taker_whitelist: env
+            .takers
+            .iter()
+            .map(SigningNear::account_id)
+            .cloned()
+            .collect(),
         protocol_fees: ProtocolFees {
             fee: Pips::from_percent(1).unwrap(),
             surplus: Pips::from_percent(10).unwrap(),
@@ -76,7 +86,7 @@ async fn partial_fills(#[future(awt)] env: Env) {
         integrator_fees: env
             .fee_collectors
             .iter()
-            .map(Near::account_id)
+            .map(SigningNear::account_id)
             .cloned()
             .enumerate()
             .map(|(percent, a)| {
@@ -103,8 +113,8 @@ async fn partial_fills(#[future(awt)] env: Env) {
         env.verifier.contract_id(),
         [escrow.contract_id(), env.maker.account_id()]
             .into_iter()
-            .chain(env.takers.iter().map(Near::account_id))
-            .chain(env.fee_collectors.iter().map(Near::account_id))
+            .chain(env.takers.iter().map(SigningNear::account_id))
+            .chain(env.fee_collectors.iter().map(SigningNear::account_id))
             .map(AsRef::as_ref),
         &[&src_verifier_asset, &dst_verifier_asset],
     )
@@ -115,11 +125,11 @@ async fn partial_fills(#[future(awt)] env: Env) {
         for amount in [MAKER_AMOUNT - 100, 100] {
             let deposited = env
                 .maker
-                .ft(env.src_ft.contract_id().clone())
-                .unwrap()
+                .contract::<FungibleToken>(env.src_ft.contract_id().clone())
                 .transfer_call(
                     env.verifier.contract_id().clone(),
                     amount,
+                    None,
                     serde_json::to_string(
                         &DepositMessage::new(escrow_id.clone()).with_action(DepositAction::Notify(
                             NotifyOnTransfer::new(
@@ -134,7 +144,6 @@ async fn partial_fills(#[future(awt)] env: Env) {
                     )
                     .unwrap(),
                 )
-                .wait_until::<Final>()
                 .await
                 .unwrap()
                 .json::<U128>()
@@ -148,8 +157,8 @@ async fn partial_fills(#[future(awt)] env: Env) {
                 env.verifier.contract_id(),
                 [escrow.contract_id(), env.maker.account_id()]
                     .into_iter()
-                    .chain(env.takers.iter().map(Near::account_id))
-                    .chain(env.fee_collectors.iter().map(Near::account_id))
+                    .chain(env.takers.iter().map(SigningNear::account_id))
+                    .chain(env.fee_collectors.iter().map(SigningNear::account_id))
                     .map(AsRef::as_ref),
                 &[&src_verifier_asset, &dst_verifier_asset],
             )
@@ -164,11 +173,11 @@ async fn partial_fills(#[future(awt)] env: Env) {
     {
         for (taker, amount) in env.takers.iter().zip([10000_u128, 5000, 20000]) {
             let deposited = taker
-                .ft(env.dst_ft.contract_id().clone())
-                .unwrap()
+                .contract::<FungibleToken>(env.dst_ft.contract_id().clone())
                 .transfer_call(
                     env.verifier.contract_id().clone(),
                     amount,
+                    None,
                     serde_json::to_string(
                         &DepositMessage::new(escrow_id.clone()).with_action(DepositAction::Notify(
                             NotifyOnTransfer::new(
@@ -192,7 +201,6 @@ async fn partial_fills(#[future(awt)] env: Env) {
                     .unwrap(),
                 )
                 .gas(Gas::from_tgas(300))
-                .wait_until::<Final>()
                 .await
                 .unwrap()
                 .json::<U128>()
@@ -206,8 +214,8 @@ async fn partial_fills(#[future(awt)] env: Env) {
                 env.verifier.contract_id(),
                 [escrow.contract_id(), env.maker.account_id()]
                     .into_iter()
-                    .chain(env.takers.iter().map(Near::account_id))
-                    .chain(env.fee_collectors.iter().map(Near::account_id))
+                    .chain(env.takers.iter().map(SigningNear::account_id))
+                    .chain(env.fee_collectors.iter().map(SigningNear::account_id))
                     .map(AsRef::as_ref),
                 &[&src_verifier_asset, &dst_verifier_asset],
             )
@@ -233,8 +241,8 @@ async fn partial_fills(#[future(awt)] env: Env) {
             env.verifier.contract_id(),
             [escrow.contract_id(), env.maker.account_id()]
                 .into_iter()
-                .chain(env.takers.iter().map(Near::account_id))
-                .chain(env.fee_collectors.iter().map(Near::account_id))
+                .chain(env.takers.iter().map(SigningNear::account_id))
+                .chain(env.fee_collectors.iter().map(SigningNear::account_id))
                 .map(AsRef::as_ref),
             &[&src_verifier_asset, &dst_verifier_asset],
         )
@@ -249,7 +257,7 @@ async fn partial_fills(#[future(awt)] env: Env) {
 }
 
 pub async fn show_verifier_balances(
-    near: &Near,
+    near: &SigningNear,
     verifier: &AccountId,
     accounts: impl IntoIterator<Item = &AccountIdRef>,
     token_ids: &[&TokenId],
@@ -259,13 +267,13 @@ pub async fn show_verifier_balances(
         .map(|account_id| async move {
             let balances = near
                 .contract::<Mt>(verifier)
-                .mt_batch_balance_of(MtBatchBalanceOfArgs {
+                .mt_batch_balance_of(
                     account_id,
-                    token_ids: &token_ids
+                    &token_ids
                         .iter()
                         .map(ToString::to_string)
                         .collect::<Vec<_>>(),
-                })
+                )
                 .await?;
             anyhow::Ok((account_id, balances))
         })
@@ -283,7 +291,7 @@ pub async fn show_verifier_balances(
     }
 }
 
-async fn maybe_view_escrow(root: &Near, escrow: &EscrowClient) {
+async fn maybe_view_escrow(root: &SigningNear, escrow: &EscrowClient<SigningNear>) {
     let Ok(account) = root.account(escrow.contract_id()).await else {
         println!("{} does not exist", escrow.contract_id());
         return;

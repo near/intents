@@ -83,7 +83,7 @@ impl<'a> State<'a> {
     #[must_use]
     #[inline]
     pub fn with_code(self, code: impl AsRef<[u8]>) -> Self {
-        use defuse_digest::{Digest, sha2::Sha256};
+        use near_digest::{Digest, sha2::Sha256};
 
         self.with_code_hash(Sha256::digest(code))
     }

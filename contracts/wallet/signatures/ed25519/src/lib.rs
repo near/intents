@@ -14,6 +14,7 @@ use defuse_crypto::{
 };
 use defuse_wallet::{RequestMessage, SignatureSchema, offchain::OffchainMessage};
 
+// TODO: CurveSchema<C>, store only public key hash?
 /// Simple [`Ed25519`] wallet [signature schema](SignatureSchema)
 /// over [canonical request hash](RequestMessage::hash).
 pub struct WalletEd25519;

@@ -1,13 +1,15 @@
+//! [`Digest`](digest::Digest)-related adaptors
+
 use digest::{array::ArraySize, common::OutputSize};
 
-use crate::Schema;
+use super::Schema;
 
 /// Hashing adaptor for [`Schema`]
 ///
 /// ```rust
-/// use defuse_kdf::{digest::Digest, Schema};
+/// use defuse_kdf::schema::{digest::Digest, Schema};
 /// # use hex_literal::hex;
-/// use defuse_digest::sha3::Sha3_256;
+/// use near_digest::sha3::Sha3_256;
 ///
 /// let schema = Digest::<Sha3_256>::default();
 /// assert_eq!(
@@ -25,9 +27,9 @@ where
     /// Create new schema which always re-uses given hasher by cloning it.
     ///
     /// ```rust
-    /// use defuse_kdf::{digest::Digest, Schema};
+    /// use defuse_kdf::schema::{digest::Digest, Schema};
     /// # use hex_literal::hex;
-    /// use defuse_digest::{Digest as _, sha3::Sha3_256};
+    /// use near_digest::{Digest as _, sha3::Sha3_256};
     ///
     /// let schema = Digest::new(Sha3_256::new_with_prefix(b"prefix"));
     /// assert_eq!(

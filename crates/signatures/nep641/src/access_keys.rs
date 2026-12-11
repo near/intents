@@ -10,9 +10,8 @@ use defuse_crypto::{
     fmt::{ParseCurveError, TypedCurve, checked_base58_decode_array},
     secp256k1::{Secp256k1, Secp256k1RecoverableSignature, Secp256k1UncompressedPublicKey},
 };
-use defuse_digest::{Digest, sha3::Keccak256};
 use defuse_nep413::Nep413;
-use near_account_id::AccountId;
+use near_global_contracts::PublicKeyHandle;
 
 use crate::OffchainMessage;
 
@@ -150,25 +149,6 @@ pub enum PublicKey {
     // TODO: MlDsa65 (full, not hashed) = 2,
 }
 
-impl PublicKey {
-    /// Derive implicit account ID from this public key
-    #[inline]
-    pub fn to_implicit_account_id(&self) -> AccountId {
-        match self {
-            Self::Ed25519(pk) => {
-                // https://docs.near.org/concepts/protocol/account-id#implicit-address
-                hex::encode(pk)
-            }
-            Self::Secp256k1(pk) => {
-                // https://ethereum.org/en/developers/docs/accounts/#account-creation
-                format!("0x{}", hex::encode(&Keccak256::digest(pk)[12..32]))
-            }
-        }
-        .try_into()
-        .unwrap_or_else(|_| unreachable!())
-    }
-}
-
 impl Debug for PublicKey {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -206,6 +186,23 @@ impl FromStr for PublicKey {
                 .map(Into::into),
             _ => Err(ParseCurveError::WrongCurveType),
         }
+    }
+}
+
+impl From<&PublicKey> for PublicKeyHandle {
+    #[inline]
+    fn from(pk: &PublicKey) -> Self {
+        match pk {
+            PublicKey::Ed25519(pk) => Self::ED25519(pk.0),
+            PublicKey::Secp256k1(pk) => Self::SECP256K1(pk.0),
+        }
+    }
+}
+
+impl From<PublicKey> for PublicKeyHandle {
+    #[inline]
+    fn from(pk: PublicKey) -> Self {
+        (&pk).into()
     }
 }
 
@@ -271,20 +268,22 @@ impl FromStr for Signature {
 
 #[cfg(feature = "near-kit")]
 const _: () = {
+    use near_kit::signer::{PublicKey as NearPublicKey, Signature as NearSignature};
+
     impl PublicKey {
         #[allow(clippy::needless_pass_by_value)]
         #[must_use]
         #[inline]
-        pub fn from_kit(pk: near_kit::PublicKey) -> Option<Self> {
+        pub fn from_kit(pk: NearPublicKey) -> Option<Self> {
             match pk {
-                near_kit::PublicKey::Ed25519(pk) => Some(Self::Ed25519(pk.into())),
-                near_kit::PublicKey::Secp256k1(pk) => Some(Self::Secp256k1(pk.into())),
+                NearPublicKey::Ed25519(pk) => Some(Self::Ed25519(pk.into())),
+                NearPublicKey::Secp256k1(pk) => Some(Self::Secp256k1(pk.into())),
                 _ => None,
             }
         }
     }
 
-    impl From<PublicKey> for ::near_kit::PublicKey {
+    impl From<PublicKey> for NearPublicKey {
         #[inline]
         fn from(pk: PublicKey) -> Self {
             match pk {
@@ -298,17 +297,17 @@ const _: () = {
         #[allow(clippy::needless_pass_by_value)]
         #[must_use]
         #[inline]
-        pub fn from_kit(sig: near_kit::Signature) -> Option<Self> {
+        pub fn from_kit(sig: NearSignature) -> Option<Self> {
             #[allow(clippy::match_wildcard_for_single_variants)]
             match sig {
-                near_kit::Signature::Ed25519(sig) => Some(Self::Ed25519(sig.into())),
-                near_kit::Signature::Secp256k1(sig) => Some(Self::Secp256k1(sig.into())),
+                NearSignature::Ed25519(sig) => Some(Self::Ed25519(sig.into())),
+                NearSignature::Secp256k1(sig) => Some(Self::Secp256k1(sig.into())),
                 _ => None,
             }
         }
     }
 
-    impl From<Signature> for near_kit::Signature {
+    impl From<Signature> for NearSignature {
         #[inline]
         fn from(sig: Signature) -> Self {
             match sig {

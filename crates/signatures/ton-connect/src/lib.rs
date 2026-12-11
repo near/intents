@@ -3,10 +3,10 @@
 mod cell;
 
 use defuse_crypto::{Curve, ed25519::Ed25519};
-use defuse_digest::{Digest, sha2::Sha256};
 use defuse_time::Timestamp;
 #[cfg(feature = "arbitrary")]
 use defuse_time::arbitrary::RangeNanos;
+use near_digest::{Digest, sha2::Sha256};
 #[cfg(feature = "cell")]
 pub use tlb_ton::Cell;
 pub use tlb_ton::MsgAddress;

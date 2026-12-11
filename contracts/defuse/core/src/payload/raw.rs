@@ -2,7 +2,7 @@ use defuse_crypto::{
     Curve,
     ed25519::{Ed25519, Ed25519PublicKey, Ed25519Signature},
 };
-use defuse_digest::{Digest, sha2::Sha256};
+use near_digest::{Digest, sha2::Sha256};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::payload::{Payload, SignedPayload};

@@ -1,18 +1,22 @@
 use defuse_sandbox::{
+    account::AccountExt,
     extensions::{
         acl::AccessControllableExt,
         defuse::{
             DefuseExt,
             contract::Role,
             near_promise::{
-                NearPromise, StateInitV1,
-                actions::{DeterministicStateInit, FunctionCall, NearAction, Transfer},
+                NearPromise,
+                actions::{FunctionCall, NearAction, Transfer, UniversalStateInitAction},
             },
         },
     },
-    kit::{Action, NearToken},
+    kit::{
+        Gas as NearGas, NearToken,
+        protocol::{FunctionCallAction, UniversalStateInit, UniversalStateInitV1},
+        transaction::FunctionCall as KitFunctionCall,
+    },
 };
-use near_sdk::{Gas as NearGas, json_types::U128};
 
 use crate::{
     tests::defuse::env::{Env, env},
@@ -21,11 +25,9 @@ use crate::{
 use rstest::rstest;
 
 // TODO: remove when into_fn_call_action is added to CallBuilder
-pub fn into_fn_call_action(action: Action) -> NearAction {
-    let Action::FunctionCall(action) = action else {
-        panic!("Expected Action::FunctionCall, got {action:?}");
-    };
-    NearAction::FunctionCall(action.into())
+pub fn into_fn_call_action(call: impl Into<KitFunctionCall>) -> NearAction {
+    let action = FunctionCallAction::try_from(call.into()).unwrap();
+    NearAction::FunctionCall(FunctionCall::from(action))
 }
 
 #[rstest]
@@ -46,57 +48,49 @@ async fn multiple_actions_with_admin_call(
     )
     .await;
 
-    ft1.transfer(env.defuse.contract_id(), amount)
+    ft1.transfer(env.defuse.contract_id(), amount, None)
         .await
-        .expect("Failed to transfer tokens to defuse");
-    ft2.transfer(env.defuse.contract_id(), amount)
+        .expect("Failed to transfer tokens to defuse")
+        .checked()
+        .unwrap();
+    ft2.transfer(env.defuse.contract_id(), amount, None)
         .await
-        .expect("Failed to transfer tokens to defuse");
+        .expect("Failed to transfer tokens to defuse")
+        .checked()
+        .unwrap();
 
     assert_eq!(
-        ft1.balance_of(env.defuse.contract_id())
-            .await
-            .unwrap()
-            .raw(),
+        ft1.balance_of(env.defuse.contract_id()).await.unwrap(),
         amount
     );
-    assert_eq!(ft1.balance_of(admin.account_id()).await.unwrap().raw(), 0);
+    assert_eq!(ft1.balance_of(admin.account_id()).await.unwrap(), 0);
     assert_eq!(
-        ft2.balance_of(env.defuse.contract_id())
-            .await
-            .unwrap()
-            .raw(),
+        ft2.balance_of(env.defuse.contract_id()).await.unwrap(),
         amount
     );
-    assert_eq!(ft2.balance_of(admin.account_id()).await.unwrap().raw(), 0);
+    assert_eq!(ft2.balance_of(admin.account_id()).await.unwrap(), 0);
 
     let deposit = NearToken::from_yoctonear(1);
     let storage = NearToken::from_near(1);
 
     let first_promise = [NearPromise::new(ft1.contract_id())
         .add_action(into_fn_call_action(
-            ft1.storage_deposit(admin.account_id(), storage)
-                .gas(NearGas::from_tgas(100))
-                .into_action(),
+            ft1.storage_deposit(admin.account_id(), storage, true)
+                .gas(NearGas::from_tgas(100)),
         ))
         .add_action(into_fn_call_action(
-            ft1.transfer(admin.account_id(), U128(amount))
-                .gas(NearGas::from_tgas(100))
-                .deposit(NearToken::from_yoctonear(1))
-                .into_action(),
+            ft1.transfer(admin.account_id(), amount, None)
+                .gas(NearGas::from_tgas(100)),
         ))];
 
     let second_promise = [NearPromise::new(ft2.contract_id())
         .add_action(into_fn_call_action(
-            ft2.storage_deposit(admin.account_id(), storage)
-                .gas(NearGas::from_tgas(100))
-                .into_action(),
+            ft2.storage_deposit(admin.account_id(), storage, true)
+                .gas(NearGas::from_tgas(100)),
         ))
         .add_action(into_fn_call_action(
-            ft2.transfer(admin.account_id(), U128(amount))
-                .gas(NearGas::from_tgas(100))
-                .deposit(NearToken::from_yoctonear(1))
-                .into_action(),
+            ft2.transfer(admin.account_id(), amount, None)
+                .gas(NearGas::from_tgas(100)),
         ))];
 
     let promises = [first_promise, second_promise].concat();
@@ -116,7 +110,7 @@ async fn multiple_actions_with_admin_call(
         .await
         .unwrap();
 
-    let defuse_balance_before = env.balance(env.defuse.contract_id()).await.unwrap().total;
+    let defuse_balance_before = env.account(env.defuse.contract_id()).await.unwrap().amount;
 
     admin
         .defuse_admin_call(
@@ -128,34 +122,16 @@ async fn multiple_actions_with_admin_call(
         .await
         .unwrap();
 
-    let defuse_balance_after = env.balance(env.defuse.contract_id()).await.unwrap().total;
+    let defuse_balance_after = env.account(env.defuse.contract_id()).await.unwrap().amount;
 
     // Both `storage_deposit`s are paid out of the contract's own balance.
     assert!(defuse_balance_after < defuse_balance_before);
 
-    assert_eq!(
-        ft1.balance_of(env.defuse.contract_id())
-            .await
-            .unwrap()
-            .raw(),
-        0
-    );
-    assert_eq!(
-        ft1.balance_of(admin.account_id()).await.unwrap().raw(),
-        amount
-    );
+    assert_eq!(ft1.balance_of(env.defuse.contract_id()).await.unwrap(), 0);
+    assert_eq!(ft1.balance_of(admin.account_id()).await.unwrap(), amount);
 
-    assert_eq!(
-        ft2.balance_of(env.defuse.contract_id())
-            .await
-            .unwrap()
-            .raw(),
-        0
-    );
-    assert_eq!(
-        ft2.balance_of(admin.account_id()).await.unwrap().raw(),
-        amount
-    );
+    assert_eq!(ft2.balance_of(env.defuse.contract_id()).await.unwrap(), 0);
+    assert_eq!(ft2.balance_of(admin.account_id()).await.unwrap(), amount);
 }
 
 #[rstest]
@@ -183,7 +159,7 @@ async fn transfer_near_with_admin_call(
         .await
         .assert_err_contains("Insufficient permissions for method");
 
-    let receiver_balance_before = env.balance(receiver.account_id()).await.unwrap().total;
+    let receiver_balance_before = env.account(receiver.account_id()).await.unwrap().amount;
 
     // grant DAO role
     env.acl_grant_role(env.defuse.contract_id(), Role::DAO, admin.account_id())
@@ -200,7 +176,7 @@ async fn transfer_near_with_admin_call(
         .await
         .unwrap();
 
-    let receiver_balance_after = env.balance(receiver.account_id()).await.unwrap().total;
+    let receiver_balance_after = env.account(receiver.account_id()).await.unwrap().amount;
 
     assert_eq!(
         receiver_balance_after,
@@ -225,9 +201,11 @@ async fn admin_call_with_gas_exceeding_action(
     )
     .await;
 
-    ft.transfer(env.defuse.contract_id(), amount)
+    ft.transfer(env.defuse.contract_id(), amount, None)
         .await
-        .expect("Failed to transfer tokens to defuse");
+        .expect("Failed to transfer tokens to defuse")
+        .checked()
+        .unwrap();
 
     env.acl_grant_role(env.defuse.contract_id(), Role::DAO, admin.account_id())
         .await
@@ -235,10 +213,8 @@ async fn admin_call_with_gas_exceeding_action(
 
     let promise = [
         NearPromise::new(ft.contract_id()).add_action(into_fn_call_action(
-            ft.transfer(admin.account_id(), U128(amount))
-                .gas(NearGas::from_tgas(500))
-                .deposit(NearToken::from_yoctonear(1))
-                .into_action(),
+            ft.transfer(admin.account_id(), amount, None)
+                .gas(NearGas::from_tgas(500)),
         )),
     ];
 
@@ -254,10 +230,10 @@ async fn admin_call_with_gas_exceeding_action(
 
     // the whole call is rolled back, so nothing moved
     assert_eq!(
-        ft.balance_of(env.defuse.contract_id()).await.unwrap().raw(),
+        ft.balance_of(env.defuse.contract_id()).await.unwrap(),
         amount
     );
-    assert_eq!(ft.balance_of(admin.account_id()).await.unwrap().raw(), 0);
+    assert_eq!(ft.balance_of(admin.account_id()).await.unwrap(), 0);
 }
 
 #[rstest]
@@ -275,9 +251,13 @@ async fn admin_call_accepts_only_allowed_actions(
 
     let promise =
         [
-            NearPromise::new(receiver.account_id()).add_action(NearAction::DeterministicStateInit(
-                DeterministicStateInit {
-                    state_init: StateInitV1::code(env.defuse.contract_id().to_owned()).into(),
+            NearPromise::new(receiver.account_id()).add_action(NearAction::UniversalStateInit(
+                UniversalStateInitAction {
+                    state_init: UniversalStateInit::V1(
+                        UniversalStateInitV1::default()
+                            .with_code(env.defuse.contract_id().to_owned()),
+                    )
+                    .to_raw(),
                     deposit: NearToken::from_yoctonear(0),
                 },
             )),
@@ -309,18 +289,15 @@ async fn admin_call_refunds_failed_deposit_to_contract(
 
     let deposit = NearToken::from_near(1);
 
-    let promise = [
-        NearPromise::new(ft.contract_id()).add_action(NearAction::FunctionCall(FunctionCall {
-            function_name: "no_such_method".to_string(),
-            args: b"{}".to_vec(),
-            deposit,
-            gas: NearGas::from_tgas(10),
-            gas_weight: 0,
-        })),
-    ];
+    let promise = [NearPromise::new(ft.contract_id()).function_call(
+        FunctionCall::name("no_such_method")
+            .args(b"{}")
+            .attach_deposit(deposit)
+            .gas_exact(NearGas::from_tgas(10)),
+    )];
 
-    let defuse_before = env.balance(env.defuse.contract_id()).await.unwrap().total;
-    let admin_before = env.balance(admin.account_id()).await.unwrap().total;
+    let defuse_before = env.account(env.defuse.contract_id()).await.unwrap().amount;
+    let admin_before = env.account(admin.account_id()).await.unwrap().amount;
 
     // Promises are detached
     admin
@@ -333,8 +310,8 @@ async fn admin_call_refunds_failed_deposit_to_contract(
         .await
         .unwrap();
 
-    let defuse_after = env.balance(env.defuse.contract_id()).await.unwrap().total;
-    let admin_after = env.balance(admin.account_id()).await.unwrap().total;
+    let defuse_after = env.account(env.defuse.contract_id()).await.unwrap().amount;
+    let admin_after = env.account(admin.account_id()).await.unwrap().amount;
 
     assert!(admin_before.saturating_sub(admin_after) >= deposit);
     assert!(defuse_after.saturating_sub(defuse_before) >= deposit);

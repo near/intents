@@ -1,6 +1,6 @@
 # Global Deployer
 
-A minimal contract for managing global contract code on deterministic ([NEP-616](https://github.com/near/NEPs/blob/master/neps/nep-0616.md)) accounts. It implements the upgrade mechanism for [NEP-591 Global Contracts](https://github.com/near/NEPs/blob/master/neps/nep-0591.md).
+A minimal contract for managing global contract code on [UniversalAccountIds](https://github.com/near/NEPs/blob/master/neps/nep-0655.md). It implements the upgrade mechanism for [NEP-591 Global Contracts](https://github.com/near/NEPs/blob/master/neps/nep-0591.md).
 
 ## Two-Step Deployment
 
@@ -181,7 +181,7 @@ If consecutive upgrades are needed (e.g. H1 → H2 → H3), they can be prepared
 
 ### Important Notes
 
-- A deterministic account ID is derived from `StateInit` at creation. After `gd_approve` mutates state, on-chain state diverges from what the address was derived from.
+- A UniversalAccountId is derived from `UniversalStateInit` at creation. After `gd_approve` mutates state, on-chain state diverges from what the address was derived from.
 - Upgrading Controller code propagates to all future instances (deploy-by-account-id).
 - The GD deployed by hash once is the **immutable foundation** for the whole hierarchy.
 

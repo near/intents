@@ -4,7 +4,7 @@ use defuse_randomness::Rng;
 use defuse_sandbox::{
     extensions::{
         defuse::{
-            DefuseDeployerExt, DefuseExt, DefuseSignerExt, DoAuthCallArgs,
+            DefuseDeployerExt, DefuseExt, DefuseSignerExt,
             contract::{
                 Contract as DefuseContract,
                 config::{DefuseConfig, RolesConfig},
@@ -13,7 +13,11 @@ use defuse_sandbox::{
         },
         mt_receiver::MtReceiverStubDeployerExt,
     },
-    kit::{AccountId, ExecutionStatus, Gas, GlobalContractId, NearToken},
+    kit::{
+        AccountId, Gas, NearToken,
+        protocol::{GlobalContractId, StateInit, StateInitV1},
+        rpc::ExecutionStatus,
+    },
 };
 use defuse_test_utils::{
     random::rng,
@@ -218,15 +222,10 @@ async fn benchmark_gas_used_by_do_auth_call_callback(
         .saturating_sub(NEAR_WITHDRAW_PROMISE_READ_OVERHEAD);
 
     defuse
-        .defuse_do_auth_call(
-            defuse.account_id(),
-            DoAuthCallArgs {
-                signer_id: &account,
-                auth_call: &intent,
-            },
-            callback_gas,
-        )
+        .defuse_do_auth_call(defuse.account_id(), &account, &intent, callback_gas)
         .await
+        .unwrap()
+        .checked()
         .unwrap();
 }
 
@@ -428,10 +427,8 @@ async fn test_auth_call_state_init_via_do_auth_call(
                 let result = defuse
                     .defuse_do_auth_call(
                         defuse.account_id(),
-                        DoAuthCallArgs {
-                            signer_id: &account_id,
-                            auth_call: &auth_intent,
-                        },
+                        &account_id,
+                        &auth_intent,
                         callback_gas,
                     )
                     .await

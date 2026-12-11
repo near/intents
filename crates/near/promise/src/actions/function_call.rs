@@ -83,8 +83,8 @@ impl FunctionCall {
     /// let f = FunctionCall::name("foo");
     ///
     /// assert_eq!(f.function_name, "foo");
-    /// assert!(f.args.is_empty(), "empty args");
-    /// assert!(f.deposit.is_zero(), "zero deposit");
+    /// assert!(f.args.is_empty());
+    /// assert!(f.deposit.is_zero());
     /// assert_eq!(f.gas, Gas::from_tgas(50));
     /// assert_eq!(f.gas_weight, 1);
     /// ```
@@ -204,6 +204,7 @@ impl FunctionCall {
         self.gas(gas).unused_gas_weight(0)
     }
 
+    #[cfg(feature = "borsh")] // some actions require borsh, so this code would be dead without it
     #[inline]
     pub(crate) fn estimate_gas(&self) -> Gas {
         const FUNCTION_CALL_BASE: Gas = Gas::from_ggas(1500);
@@ -263,8 +264,10 @@ const fn is_default_gas_weight(gas_weight: &u64) -> bool {
 
 #[cfg(feature = "near-kit")]
 const _: () = {
-    use near_kit::FunctionCallAction;
+    use near_kit_primitives::protocol::FunctionCallAction;
 
+    /// [`FunctionCallAction`] has no gas weight: its `gas` is exact, so zero
+    /// [`gas_weight`](field@FunctionCall::gas_weight) is used.
     impl From<FunctionCallAction> for FunctionCall {
         #[inline]
         fn from(value: FunctionCallAction) -> Self {

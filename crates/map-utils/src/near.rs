@@ -20,7 +20,7 @@ where
     type V = V;
 
     type VacantEntry<'a>
-        = lookup_map::VacantEntry<'a, K, V>
+        = lookup_map::VacantEntry<'a, K, V, H>
     where
         Self: 'a;
 
@@ -63,7 +63,7 @@ where
     }
 }
 
-impl<'a, K, V> VacantEntry<'a> for lookup_map::VacantEntry<'a, K, V> {
+impl<'a, K, V, H: ToKey> VacantEntry<'a> for lookup_map::VacantEntry<'a, K, V, H> {
     type K = K;
 
     type V = V;

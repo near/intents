@@ -20,8 +20,8 @@ members = [
   "crates/bitmap",
   "crates/borsh-utils",
   "crates/cli-utils",
+  "crates/codec",
   "crates/crypto",
-  "crates/digest",
   "crates/io-utils",
   "crates/kdf",
   "crates/map-utils",
@@ -38,7 +38,6 @@ members = [
   "crates/near/controller",
   "crates/near/nep245",
   "crates/near/promise",
-  "crates/near/sender",
   "crates/near/utils",
   "crates/near/wnear",
 
@@ -90,8 +89,8 @@ defuse-wallet-webauthn-p256.path = "contracts/wallet/signatures/webauthn/p256"
 defuse-bitmap.path = "crates/bitmap"
 defuse-borsh-utils.path = "crates/borsh-utils"
 defuse-cli-utils = { path = "crates/cli-utils", default-features = false }
+defuse-codec.path = "crates/codec"
 defuse-crypto = { path = "crates/crypto", default-features = false }
-defuse-digest.path = "crates/digest"
 defuse-io-utils.path = "crates/io-utils"
 defuse-kdf = { path = "crates/kdf", default-features = false }
 
@@ -108,7 +107,6 @@ defuse-admin-utils.path = "crates/near/admin-utils"
 defuse-auth-call.path = "crates/near/auth-call"
 defuse-controller.path = "crates/near/controller"
 defuse-near-promise.path = "crates/near/promise"
-defuse-near-sender = { path = "crates/near/sender", default-features = false }
 defuse-near-utils.path = "crates/near/utils"
 defuse-nep245.path = "crates/near/nep245"
 defuse-wnear.path = "crates/near/wnear"
@@ -127,7 +125,7 @@ defuse-tip191.path = "crates/signatures/tip191"
 defuse-ton-connect = { path = "crates/signatures/ton-connect", default-features = false }
 defuse-webauthn = { path = "crates/signatures/webauthn", default-features = false }
 
-defuse-wallet-sdk.path = "crates/wallet/sdk"
+defuse-wallet-sdk = { path = "crates/wallet/sdk", default-features = false }
 
 defuse-randomness.path = "crates/testing/randomness"
 defuse-sandbox.path = "crates/testing/sandbox"
@@ -136,19 +134,22 @@ defuse-test-utils.path = "crates/testing/utils"
 defuse-tests.path = "tests"
 
 cargo-near-build = "0.11.5"
-near-account-id = "2.6.0"
-near-contract-standards = "5.29.0"
-near-gas = "0.3.6"
-near-global-contracts = "0.2.5"
-near-kit = { version = "0.13", default-features = false }
+near-account-id = "3.0.0"
+near-contract-standards = "5.32.1"
+near-digest = "0.1.7"
+near-gas = "0.3.7"
+near-global-contracts = "0.3.7"
+near-kit = { version = "0.35", default-features = false }
+near-kit-primitives = { version = "0.35", default-features = false }
+near-kit-sandbox = { version = "0.35", default-features = false }
 near-plugins = "0.5.3"
-near-sdk = "5.29.0"
-near-sdk-env = "0.1.5"
-near-token = "0.3.4"
+near-sdk = "5.32.1"
+near-sdk-env = "0.1.11"
+near-token = "0.3.6"
 
 anyhow = "1"
 arbitrary = "1"
-arbitrary_with = "0.3.2"
+arbitrary_with = "0.3.3"
 array-util = "1"
 async-trait = "0.1.91"
 base64 = "0.22.1"
@@ -160,16 +161,18 @@ bs58 = "0.5.1"
 bytes = "1.12.1"
 cfg_eval = "0.1.2"
 clap = { version = "4.6.4", features = ["derive"] }
-curve25519-dalek = "5.0.0"
+curve25519-dalek = "5.1.0"
 derive_more = "2.0"
 digest = { version = "0.11", default-features = false }
 digest-io = "0.1.0"
+document-features = "0.2"
 ed25519-dalek = { version = "3.0.0", default-features = false }
 futures = "0.3"
+futures-util = "0.3"
 generic-array = "1"
 hex = "0.4"
 hex-literal = "1.0"
-impl-tools = "0.12"
+impl-tools = "0.13"
 itertools = "0.14"
 k256 = { version = "0.14.0", default-features = false }
 num-traits = "0.2.19"
@@ -190,7 +193,7 @@ stellar-strkey = "0.0.18"
 strum = "0.28"
 thiserror = "2"
 time = { version = "0.3.54", default-features = false }
-tlb-ton = { version = "0.11", default-features = false }
+tlb-ton = { version = "0.11.1", default-features = false }
 tokio = { version = "1.53.1", default-features = false }
 tokio-test = "0.4.5"
 tokio-util = { version = "0.7", default-features = false }

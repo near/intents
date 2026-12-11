@@ -1,3 +1,5 @@
+use core::time::Duration;
+
 pub use defuse_time::Timestamp;
 use near_account_id::AccountId;
 
@@ -92,6 +94,148 @@ pub struct OffchainMessage {
 impl OffchainMessage {
     /// A prefix used for [canonical hash](Self::hash).
     pub const DOMAIN_SEPARATOR: &[u8] = b"NEAR_NEP641_OFFCHAIN_MESSAGE/V1";
+
+    /// Create a new offchain message for given `signer_id` as a top-level resolver.
+    ///
+    /// By default, a current `timestamp` is used and `chain_id` is set to `mainnet`.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// # use defuse_nep641::OffchainMessage;
+    /// # use near_account_id::AccountIdRef;
+    /// let signer_id = AccountIdRef::new_or_panic("wallet.near");
+    /// let msg = OffchainMessage::new(signer_id, "payload");
+    ///
+    /// assert_eq!(msg.chain_id, "mainnet");
+    /// assert_eq!(msg.signer_id, signer_id);
+    /// assert!(msg.is_top_level());
+    /// assert_eq!(msg.payload, "payload");
+    /// ```
+    #[cfg(feature = "std")]
+    #[must_use]
+    #[inline]
+    pub fn new(signer_id: impl Into<AccountId>, payload: impl Into<String>) -> Self {
+        Self {
+            chain_id: "mainnet".to_string(), // MAINNET by default
+            signer_id: signer_id.into(),
+            path: Vec::new(), // signer is top-level resolver
+            timestamp: Timestamp::now(),
+            payload: payload.into(),
+        }
+    }
+
+    /// Set a custom [`chain_id`](field@Self::chain_id) instead of default `mainnet`.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// # use defuse_nep641::OffchainMessage;
+    /// # use near_account_id::AccountIdRef;
+    /// # let signer_id = AccountIdRef::new_or_panic("wallet.near");
+    /// let mut msg = OffchainMessage::new(signer_id, "payload");
+    /// assert_eq!(msg.chain_id, "mainnet"); // default
+    ///
+    /// msg = msg.with_chain_id("testnet");
+    /// assert_eq!(msg.chain_id, "testnet");
+    /// ```
+    #[must_use]
+    #[inline]
+    pub fn with_chain_id(mut self, chain_id: impl Into<String>) -> Self {
+        self.chain_id = chain_id.into();
+        self
+    }
+
+    /// Append a given parent resolver to the [`path`](field@Self::path), making it a top-level resolver.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// # use defuse_nep641::OffchainMessage;
+    /// # use near_account_id::AccountIdRef;
+    /// let extension = AccountIdRef::new_or_panic("extension.near");
+    /// let wallet = AccountIdRef::new_or_panic("wallet.near");
+    ///
+    /// // extension -> wallet
+    /// let msg = OffchainMessage::new(extension, "payload")
+    ///     .via_resolver(wallet);
+    ///
+    /// assert_eq!(msg.signer_id, extension);
+    /// assert_eq!(msg.depth(), 1);
+    /// assert_eq!(msg.top_level_id(), wallet);
+    /// ```
+    #[must_use]
+    #[inline]
+    pub fn via_resolver(mut self, account_id: impl Into<AccountId>) -> Self {
+        self.path.push(account_id.into());
+        self
+    }
+
+    /// Append a chain of resolvers to the [`path`](field@Self::path).
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// # use defuse_nep641::OffchainMessage;
+    /// # use near_account_id::AccountId;
+    /// let extension: AccountId = "extension.near".parse().unwrap();
+    /// let sub_wallet: AccountId = "sub.wallet.near".parse().unwrap();
+    /// let wallet: AccountId = "wallet.near".parse().unwrap();
+    ///
+    /// // extension -> sub_wallet -> wallet
+    /// let msg = OffchainMessage::new(&extension, "payload")
+    ///     .via_resolvers([sub_wallet, wallet]);
+    ///
+    /// assert_eq!(msg.signer_id, extension);
+    /// assert_eq!(msg.depth(), 2);
+    /// assert_eq!(msg.top_level_id(), "wallet.near");
+    /// ```
+    #[must_use]
+    #[inline]
+    pub fn via_resolvers(mut self, path: impl IntoIterator<Item = AccountId>) -> Self {
+        self.path.extend(path);
+        self
+    }
+
+    /// Shift the [`timestamp`](field@Self::timestamp) earlier by a given duration.
+    ///
+    /// This can be used to adjust the timestamp slightly before the actual time of signing,
+    /// so it doesn't fail if gets resolved too fast.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// # use core::time::Duration;
+    /// use defuse_nep641::{OffchainMessage, Timestamp};
+    /// # use near_account_id::AccountIdRef;
+    ///
+    /// # let signer_id = AccountIdRef::new_or_panic("wallet.near");
+    /// let msg = OffchainMessage::new(signer_id, "payload")
+    ///     .with_lag_behind(Duration::from_mins(1));
+    ///
+    /// assert!(msg.timestamp < Timestamp::now());
+    /// ```
+    #[must_use]
+    #[inline]
+    pub fn with_lag_behind(mut self, dur: Duration) -> Self {
+        self.timestamp = self
+            .timestamp
+            .saturating_sub_unsigned(dur)
+            // prevent negative values
+            .max(Timestamp::UNIX_EPOCH);
+        self
+    }
+
+    /// Set a custom [`timestamp`](field@Self::timestamp).
+    ///
+    /// Use [`.with_lag_behind(dur)`](Self::with_lag_behind) to adjust the already
+    /// configured timestamp.
+    #[must_use]
+    #[inline]
+    pub const fn with_timestamp(mut self, timestamp: Timestamp) -> Self {
+        self.timestamp = timestamp;
+        self
+    }
 
     /// Returns whether this message is a top-level authorization.
     ///
@@ -216,8 +360,8 @@ impl OffchainMessage {
     #[cfg(all(feature = "digest", feature = "borsh"))]
     #[inline]
     pub fn hash(&self) -> [u8; 32] {
-        use defuse_digest::{Digest, sha3::Sha3_256};
         use digest_io::IoWrapper;
+        use near_digest::{Digest, sha3::Sha3_256};
 
         let mut hasher = IoWrapper(Sha3_256::new_with_prefix(Self::DOMAIN_SEPARATOR));
         // serialize directly to hasher
@@ -299,7 +443,7 @@ const _: () = {
     }
 
     #[cfg(feature = "near-kit")]
-    impl From<OffchainMessage> for ::near_kit::nep413::SignMessageParams {
+    impl From<OffchainMessage> for ::near_kit::standards::nep413::SignMessageParams {
         /// Convert into NEP-413 message **without** callback URL
         #[inline]
         fn from(msg: OffchainMessage) -> Self {
@@ -351,6 +495,33 @@ const _: () = {
         #[inline]
         fn from_str(s: &str) -> Result<Self, Self::Err> {
             serde_json::from_str(s)
+        }
+    }
+
+    impl TryFrom<&str> for JsonPayload {
+        type Error = serde_json::Error;
+
+        #[inline]
+        fn try_from(s: &str) -> Result<Self, Self::Error> {
+            Self::from_str(s)
+        }
+    }
+
+    impl TryFrom<&String> for JsonPayload {
+        type Error = serde_json::Error;
+
+        #[inline]
+        fn try_from(s: &String) -> Result<Self, Self::Error> {
+            s.as_str().try_into()
+        }
+    }
+
+    impl TryFrom<String> for JsonPayload {
+        type Error = serde_json::Error;
+
+        #[inline]
+        fn try_from(s: String) -> Result<Self, Self::Error> {
+            (&s).try_into()
         }
     }
 };

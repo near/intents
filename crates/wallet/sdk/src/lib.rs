@@ -4,9 +4,10 @@
 pub mod client;
 #[cfg(feature = "mpc")]
 pub use defuse_mpc_signer as mpc;
-use defuse_near_sender::{NearSender, SentTransaction};
-use defuse_wallet::{actions::NearAction, offchain::OffchainMessage};
+use defuse_wallet::offchain::OffchainMessage;
+use serde_json::json;
 mod nonces;
+#[cfg(feature = "near-kit")]
 pub mod relayer;
 mod signer;
 
@@ -14,31 +15,15 @@ pub use self::signer::*;
 
 pub use defuse_wallet::*;
 
-use std::{
-    borrow::Cow,
-    collections::BTreeSet,
-    error::Error as StdError,
-    iter, mem,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering::Relaxed},
-    },
-    time::Duration,
-};
+use std::{collections::BTreeSet, error::Error as StdError, iter, mem, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result};
 use borsh::BorshSerialize;
 use impl_tools::autoimpl;
-use rand::{make_rng, rngs::SmallRng};
 #[cfg(feature = "tracing")]
 use tracing::{Span, instrument, record_all};
 
-use crate::{
-    actions::FunctionCall,
-    client::WExecuteExtensionArgs,
-    nonces::ConcurrentNonces,
-    relayer::{DynWalletRelayer, WalletRelayRequest, WalletRelayer},
-};
+use crate::{actions::FunctionCall, nonces::ConcurrentNonces};
 
 /// `mainnet` chain id
 pub const MAINNET: &str = "mainnet";
@@ -84,7 +69,7 @@ impl WalletBuilder {
         self
     }
 
-    /// Set a custom `timeout` (i.e. maximum validity for each nonce) instead
+    /// Set a custom [`timeout`](State::timeout) (i.e. maximum validity for each nonce) instead
     /// of the [default](`DEFAULT_TIMEOUT`) one.
     ///
     /// NOTE: the longer the timeout, the more storage usage in highload environments.
@@ -115,52 +100,42 @@ impl WalletBuilder {
     /// this [`SignatureSchema`].
     ///
     /// NOTE: this itself does **not** create an account on NEAR. See
-    /// [`.deterministic_state_init()`](Wallet::deterministic_state_init).
-    pub fn build<S, SS>(self, code: impl Into<GlobalContractId>, signer: SS) -> Wallet<S>
+    /// [`.state_init()`](Wallet::state_init).
+    pub fn build<S>(
+        self,
+        code: impl Into<GlobalContractId>,
+        signer: impl WalletSigner<S, Error: StdError + Send + Sync + 'static> + 'static,
+    ) -> Wallet
     where
-        S: SignatureSchema,
+        S: SignatureSchema + 'static,
         S::PublicKey: BorshSerialize,
-        SS: WalletSigner<S> + 'static,
-        SS::Error: StdError + Send + Sync + 'static,
     {
-        let state_init = StateInit::V1(StateInitV1 {
-            code: code.into(),
-            data: State::new(signer.public_key())
-                .subwallet_id(self.subwallet_id)
-                .timeout(self.timeout)
-                .extensions(self.extensions)
-                .as_storage(),
-        });
+        let state_init = UniversalStateInit::V1(
+            UniversalStateInitV1::default().with_code(code).with_data(
+                State::new(signer.public_key())
+                    .subwallet_id(self.subwallet_id)
+                    .timeout(self.timeout)
+                    .extensions(self.extensions)
+                    .as_storage(),
+            ),
+        )
+        .to_raw();
 
-        Wallet {
-            account_id: state_init.derive_account_id(),
-            state_init: state_init.into(),
-            initialized: Arc::new(AtomicBool::new(false)),
-            as_extension_chain: Vec::new(),
-            timeout: self.timeout,
-            nonces: Arc::new(Mutex::new(ConcurrentNonces::new(make_rng()))),
-            chain_id: MAINNET.to_string(),
-            signer: Arc::new(signer),
-            #[cfg(feature = "near-kit")]
-            client: None,
-            relayer: None,
-            #[cfg(feature = "mpc")]
-            mpc_contract_id: Some(mpc::MAINNET_MPC_CONTRACT_ID.to_owned()),
-        }
+        let mut w = Wallet::from_account(state_init.derive_account_id_unchecked(), signer)
+            .with_timeout(self.timeout);
+        w.state_init = Some(Arc::new(state_init));
+        w
     }
 }
 
-/// Handle to a wallet contract implementing a specific [`SignatureSchema`].
+/// Handle to a wallet contract.
 ///
 /// # Examples
 ///
 /// ```rust
 /// use defuse_wallet_sdk::Wallet;
 /// # use defuse_wallet_sdk::GlobalContractId;
-/// use defuse_wallet_ed25519::{
-///     WalletEd25519, WalletEd25519Signer,
-///     crypto::ed25519::ed25519_dalek,
-/// };
+/// use defuse_wallet_ed25519::{WalletEd25519, crypto::ed25519::ed25519_dalek};
 /// use rand::{rngs::SysRng, rand_core::UnwrapErr};
 /// # const WALLET_ED25519_GLOBAL_CONTRACT_ID: GlobalContractId =
 /// #     GlobalContractId::CodeHash([0u8; 32]);
@@ -169,61 +144,98 @@ impl WalletBuilder {
 /// let signer = ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng));
 ///
 /// // 2. Build wallet for a specific signature schema
-/// let wallet = Wallet::<WalletEd25519>::new(
-///     WALLET_ED25519_GLOBAL_CONTRACT_ID,
-///     WalletEd25519Signer(signer),
-/// );
+/// let wallet = Wallet::new::<WalletEd25519>(WALLET_ED25519_GLOBAL_CONTRACT_ID, signer);
 ///
 /// // 3. Derive account ID
 /// println!("wallet: {}", wallet.account_id());
 /// ```
 #[autoimpl(Clone)]
-pub struct Wallet<S: SignatureSchema> {
+pub struct Wallet {
     /// Real account ID
     account_id: AccountId,
     /// Initialization state for real account ID
-    state_init: Arc<StateInit>,
-    // Whether real account ID is known to be already initialized on-chain
-    initialized: Arc<AtomicBool>,
+    state_init: Option<Arc<RawStateInit>>,
     /// Currently configured extension chain
     as_extension_chain: Vec<AccountId>,
 
     /// Current configured chain ID
     chain_id: ChainId,
-    /// Fixed timeout for [`RequestMessage`]s.
+    /// Fixed _maximum_ timeout for [`RequestMessage`]s.
     timeout: Duration,
     /// Semi-sequential nonces
-    nonces: Arc<Mutex<ConcurrentNonces<SmallRng>>>,
+    nonces: Arc<ConcurrentNonces>,
 
     /// Signer
-    signer: Arc<dyn DynWalletSigner<S>>,
+    signer: Arc<dyn DynWalletSigner>,
 
     /// Near client
     #[cfg(feature = "near-kit")]
     client: Option<near_kit::Near>,
 
     /// Relayer
-    relayer: Option<Arc<dyn DynWalletRelayer>>,
+    #[cfg(feature = "near-kit")]
+    relayer: Option<Arc<dyn self::relayer::DynWalletRelayer>>,
 
     /// Account ID of MPC contract
     #[cfg(feature = "mpc")]
     mpc_contract_id: Option<AccountId>,
 }
 
-impl<S> Wallet<S>
-where
-    S: SignatureSchema,
-{
+impl Wallet {
     #[allow(clippy::doc_link_code)]
-    /// Shorthand for [`WalletBuilder::new()`](WalletBuilder::new)[`.build()`](WalletBuilder::build).
+    /// Derive a new wallet instance from signer's public key and an ID of (globally deployed)
+    /// contract code for wallet variant implementing this [`SignatureSchema`].
+    ///
+    /// It is a shorthand for [`WalletBuilder::new()`](WalletBuilder::new)[`.build()`](WalletBuilder::build).
     #[inline]
-    pub fn new<SS>(code: impl Into<GlobalContractId>, signer: SS) -> Self
+    pub fn new<S>(
+        code: impl Into<GlobalContractId>,
+        signer: impl WalletSigner<S, Error: StdError + Send + Sync + 'static> + 'static,
+    ) -> Self
     where
+        S: SignatureSchema + 'static,
         S::PublicKey: BorshSerialize,
-        SS: WalletSigner<S> + 'static,
-        SS::Error: StdError + Send + Sync + 'static,
     {
         WalletBuilder::new().build(code, signer)
+    }
+
+    /// Create a new wallet handle from an existing account.
+    #[inline]
+    pub fn from_account<S>(
+        account_id: impl Into<AccountId>,
+        signer: impl WalletSigner<S, Error: StdError + Send + Sync + 'static> + 'static,
+    ) -> Self
+    where
+        S: SignatureSchema + 'static,
+        S::PublicKey: BorshSerialize,
+    {
+        Self {
+            account_id: account_id.into(),
+            state_init: None,
+            as_extension_chain: Vec::new(),
+            timeout: DEFAULT_TIMEOUT,
+            nonces: Arc::new(ConcurrentNonces::new()),
+            chain_id: MAINNET.to_string(),
+            signer: Arc::new(SchemaWalletSigner::new(signer)),
+            #[cfg(feature = "near-kit")]
+            client: None,
+            #[cfg(feature = "near-kit")]
+            relayer: None,
+            #[cfg(feature = "mpc")]
+            mpc_contract_id: Some(mpc::MAINNET_MPC_CONTRACT_ID.to_owned()),
+        }
+    }
+
+    /// Set a custom `timeout`, i.e. _maximum_ validity for each nonce in signed on-chain requests.
+    ///
+    /// It's recommended to set a timeout no greater than [configured on the contract](WalletBuilder::timeout):
+    /// the actual timeout checked by the contract is `min(msg.timeout, contract.timeout)`, so
+    /// setting a bigger timeout doesn't make requests live longer.
+    #[must_use]
+    #[inline]
+    pub const fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
     }
 
     /// Set a custom [`chain_id`](RequestMessage::chain_id) for [signing](Self::sign)
@@ -241,11 +253,8 @@ where
     pub fn with_chain_id(mut self, chain_id: impl Into<ChainId>) -> Self {
         let old_chain_id = mem::replace(&mut self.chain_id, chain_id.into());
         if self.chain_id != old_chain_id {
-            // same wallet account ID on different chain might not have been
-            // initialized yet
-            self.initialized = Arc::new(AtomicBool::new(false));
             // same wallet instances on different chains keep track of their own nonces
-            self.nonces = Arc::new(Mutex::new(ConcurrentNonces::new(make_rng())));
+            self.nonces = Arc::new(ConcurrentNonces::new());
 
             #[cfg(feature = "mpc")]
             {
@@ -257,32 +266,6 @@ where
         self
     }
 
-    /// Configure Near client for this wallet.
-    ///
-    /// This also [resets chain ID](Self::with_chain_id) with client's one.
-    #[cfg(feature = "near-kit")]
-    #[must_use]
-    #[inline]
-    pub fn with_client(mut self, client: near_kit::Near) -> Self {
-        self = self.with_chain_id(client.chain_id().as_str());
-        self.client = Some(client);
-        self
-    }
-
-    /// Configure [relayer](WalletRelayer) for this wallet.
-    ///
-    /// This is currently required for [`.sign_and_send()`](Self::sign_and_send) to work.
-    #[must_use]
-    #[inline]
-    pub fn with_relayer<R>(mut self, relayer: R) -> Self
-    where
-        R: WalletRelayer + 'static,
-        R::Error: StdError + Send + Sync + 'static,
-    {
-        self.relayer = Some(Arc::new(relayer));
-        self
-    }
-
     /// Configure MPC contract ID for this wallet.
     /// See [`.mpc_signer()`](Self::mpc_signer) method.
     #[cfg(feature = "mpc")]
@@ -290,16 +273,6 @@ where
     #[inline]
     pub fn with_mpc_contract_id(mut self, mpc_contract_id: impl Into<AccountId>) -> Self {
         self.mpc_contract_id = Some(mpc_contract_id.into());
-        self
-    }
-
-    /// Mark wallet's [real account ID](Self::real_account_id) as already
-    /// initilized, so that future requests won't include unnecessary
-    /// [state init](Self::deterministic_state_init).
-    #[must_use]
-    #[inline]
-    pub fn as_initialized_unchecked(mut self) -> Self {
-        self.initialized = Arc::new(AtomicBool::new(true));
         self
     }
 
@@ -327,14 +300,14 @@ where
     /// ```rust
     /// # use defuse_wallet_sdk::{Wallet, AccountIdRef};
     /// # use defuse_wallet_ed25519::{
-    /// #   WalletEd25519, WalletEd25519Signer,
+    /// #   WalletEd25519,
     /// #   crypto::ed25519::ed25519_dalek::SigningKey,
     /// # };
     /// # const SUBMASTER_WALLET_ID: &AccountIdRef = AccountIdRef::new_or_panic("sub.master");
     /// # const MASTER_WALLET_ID: &AccountIdRef = AccountIdRef::new_or_panic("master");
-    /// # let wallet = Wallet::<WalletEd25519>::new(
+    /// # let wallet = Wallet::new::<WalletEd25519>(
     /// #     [0u8; 32],
-    /// #     WalletEd25519Signer(SigningKey::from_bytes(&[0u8; 32])),
+    /// #     SigningKey::from_bytes(&[0u8; 32]),
     /// # );
     /// // wallet -> submaster
     /// let as_sub_master = wallet.as_extension_of(SUBMASTER_WALLET_ID);
@@ -368,13 +341,13 @@ where
     /// ```rust
     /// # use defuse_wallet_sdk::{Wallet, AccountIdRef};
     /// # use defuse_wallet_ed25519::{
-    /// #   WalletEd25519, WalletEd25519Signer,
+    /// #   WalletEd25519,
     /// #   crypto::ed25519::ed25519_dalek::SigningKey,
     /// # };
     /// # const MASTER_WALLET_ID: &AccountIdRef = AccountIdRef::new_or_panic("master");
-    /// # let wallet = Wallet::<WalletEd25519>::new(
+    /// # let wallet = Wallet::new::<WalletEd25519>(
     /// #     [0u8; 32],
-    /// #     WalletEd25519Signer(SigningKey::from_bytes(&[0u8; 32])),
+    /// #     SigningKey::from_bytes(&[0u8; 32]),
     /// # );
     /// let as_master = wallet.as_extension_of(MASTER_WALLET_ID);
     /// assert_eq!(as_master.account_id(), MASTER_WALLET_ID);
@@ -420,23 +393,18 @@ where
         self.as_extension_chain.as_slice()
     }
 
-    /// Get initialization state for [real account ID](Self::real_account_id) of this wallet.
+    /// Get initialization state for [real account ID](Self::real_account_id) of this wallet,
+    /// if known.
     ///
     /// > A first transaction to the wallet's [real account id](Self::real_account_id) needs to
-    /// > include `DeterministicStateInit` action in order to initialize the contract before
+    /// > include `UniversalStateInit` action in order to initialize the contract before
     /// > calling methods on it.
     ///
     /// This is handled automatically when [sending](Self::sign_and_send) signed on-chain messages.
     /// See [`.initialize()`](Self::initialize) for manual initialization.
     #[inline]
-    pub fn deterministic_state_init(&self) -> &StateInit {
-        &self.state_init
-    }
-
-    /// Get signer's public key
-    #[inline]
-    pub fn public_key(&self) -> S::PublicKey {
-        self.signer.public_key()
+    pub fn state_init(&self) -> Option<&RawStateInit> {
+        self.state_init.as_deref()
     }
 
     /// Returns currently [configured](Self::with_chain_id) chain ID for [signing](Self::sign)
@@ -453,116 +421,6 @@ where
         self.timeout
     }
 
-    #[cfg(feature = "near-kit")]
-    #[inline]
-    fn try_client(&self) -> Option<near_kit::Near> {
-        self.client.clone()
-    }
-
-    #[cfg(feature = "near-kit")]
-    #[track_caller]
-    #[inline]
-    fn client(&self) -> near_kit::Near {
-        self.try_client()
-            .expect("client was not configured, use `with_client()` to set one")
-    }
-
-    #[inline]
-    fn try_relayer(&self) -> Option<&dyn DynWalletRelayer> {
-        self.relayer.as_deref()
-    }
-
-    #[track_caller]
-    #[inline]
-    fn relayer(&self) -> &dyn DynWalletRelayer {
-        self.try_relayer()
-            .expect("relayer was not configured, use `with_relayer()` to set one")
-    }
-
-    #[cfg(feature = "near-kit")]
-    /// Check if [real account ID](Self::real_account_id) is initialized on-chain.
-    async fn check_initialized(&self) -> Result<bool> {
-        use near_kit::{BlockReference, Finality, RpcError};
-
-        if self.initialized.load(Relaxed) {
-            return Ok(true);
-        }
-
-        let initialized = match self
-            .client()
-            .rpc()
-            .view_account(
-                self.real_account_id(),
-                // check at final block, so that we're sure about it and
-                // offchain authorizations can be resolved, as well.
-                BlockReference::Finality(Finality::Final),
-            )
-            .await
-        {
-            Ok(account) => account.has_contract(),
-            Err(RpcError::AccountNotFound(_)) => false,
-            Err(err) => return Err(err.into()),
-        };
-
-        if initialized {
-            self.initialized.store(true, Relaxed);
-        }
-        Ok(initialized)
-    }
-
-    #[cfg(feature = "near-kit")]
-    /// Initialize [real account ID](Self::account_id) by sending empty [`Request`].
-    ///
-    /// # Panics
-    ///
-    /// This method panics when called on wallet with non-empty configured
-    /// [extension chain](Self::as_extension_of).
-    pub async fn initialize(&self) -> Result<()> {
-        use near_kit::{ExecutionStatus, Final};
-
-        assert!(
-            self.as_extension_chain().is_empty(),
-            "Cannot initialize a wallet with non-empty extension chain. Use `.as_self()` and initialize the real account ID",
-        );
-
-        // sync before sending on-chain txs
-        if self.check_initialized().await? {
-            return Ok(());
-        }
-
-        // initialize real account ID by sending an empty request
-        let output = self
-            .sign_and_send(Request::new())
-            .await?
-            .status(&self.client())
-            // wait for finalization
-            .wait_until::<Final>()
-            .await?;
-
-        let initialized = output
-            .receipts_outcome
-            .iter()
-            // look for a successfull receipt on real account ID with non-empty logs, as it
-            // should contain `signed_request` event
-            .any(|o| {
-                matches!(o.outcome.status, ExecutionStatus::SuccessValue(_))
-                    && !o.outcome.logs.is_empty()
-                    && o.outcome.executor_id == *self.real_account_id()
-            });
-
-        if !initialized {
-            return Err(anyhow::anyhow!(
-                "transaction {} did not initialize the wallet {}",
-                output.transaction_hash(),
-                self.real_account_id(),
-            ));
-        }
-
-        self.initialized.store(true, Relaxed);
-
-        Ok(())
-    }
-
     /// Sign on-chain request to be executed on behalf of
     /// [effective account ID](Self::account_id).
     ///
@@ -571,9 +429,10 @@ where
     /// [real account ID](Self::real_account_id) of this wallet.
     ///
     /// NOTE: The wallet account itself might **not** be initialized yet. See
-    /// [`.deterministic_state_init()`](Wallet::deterministic_state_init).
+    /// [`.state_init()`](Wallet::state_init).
     #[cfg_attr(feature = "tracing", instrument(skip_all, fields(
         account_id = %self.account_id(),
+        // TODO: msg.pay_for_gas?
         msg.chain_id = self.chain_id(),
         msg.signer_id = %self.real_account_id(),
         msg.nonce,
@@ -602,11 +461,6 @@ where
             "on-chain message signed",
         );
 
-        debug_assert!(
-            S::verify_request_msg(&self.signer.public_key(), &msg, &proof),
-            "signer produced invalid signature",
-        );
-
         Ok((msg, proof))
     }
 
@@ -619,7 +473,7 @@ where
             chain_id: self.chain_id.clone(),
             // signer is the real account ID
             signer_id: self.real_account_id().clone(),
-            nonce: self.nonces.lock().unwrap().next(),
+            nonce: self.nonces.next(),
             // Set `created_at` slightly before the actual time of signing,
             // so it doesn't fail on-chain if arrives too fast.
             created_at: Timestamp::now() - BLOCKCHAIN_LAG.min(self.timeout() / 5),
@@ -634,7 +488,7 @@ where
                             FunctionCall::name("w_execute_extension")
                                 .attach_deposit(NearToken::from_yoctonear(1))
                                 .gas(request.estimate_gas())
-                                .args_json(WExecuteExtensionArgs::from(request)),
+                                .args_json(json!({ "request": request })),
                         )
                         .into()
                 },
@@ -642,30 +496,7 @@ where
         }
     }
 
-    /// [Sign](Self::sign) the given on-chain [request](Request) to be
-    /// executed on behalf of [effective account ID](Self::account_id) and
-    /// relay it.
-    ///
-    /// # Panics
-    ///
-    /// This method panics if relayer is not [configured](Self::with_relayer)
-    /// for this wallet.
-    pub async fn sign_and_send(&self, request: impl Into<Request>) -> Result<SentTransaction> {
-        // check before signing if relayer is set
-        let relayer = self.relayer();
-
-        let (msg, proof) = self.sign(request).await?;
-
-        let mut req = WalletRelayRequest::new(msg, proof);
-
-        if !self.initialized.load(Relaxed) {
-            req = req.deterministic_state_init(self.deterministic_state_init().clone());
-        }
-
-        relayer.relay_wallet_msg(req).await.context("relayer")
-    }
-
-    /// Sign offchain payload and return an authorization blob, as per NEP-641.
+    /// Sign offchain payload and return an authorization blob, as per [NEP-641](https://github.com/near/NEPs/blob/master/neps/nep-0641.md).
     ///
     /// Optional `path` argument allows to specify a path from [effective account ID](Self::account_id)
     /// to top-level resolver ID. Empty path means that the returned authorization is top-level itself.
@@ -683,28 +514,13 @@ where
         payload: impl Into<String>,
         path: impl IntoIterator<Item = AccountId>,
     ) -> Result<String> {
-        assert!(
-            self.initialized.load(Relaxed),
-            "The real wallet ID is not known to be initialized and MAY fail to resolve offchain \
-            authorization due to current limitations of Near RPC. Use `.initialize()`",
-        );
-
-        let msg = OffchainMessage {
-            chain_id: self.chain_id().clone(),
-            // signer is the real account ID
-            signer_id: self.real_account_id().clone(),
+        let msg = OffchainMessage::new(self.real_account_id(), payload)
+            .with_chain_id(self.chain_id())
             // path to the top-level resolver
-            path: self
-                .as_extension_chain()
-                .iter()
-                .cloned()
-                .chain(path)
-                .collect(),
-            // Set `timestamp` slightly before the actual time of signing,
+            .via_resolvers(self.as_extension_chain().iter().cloned().chain(path))
+            // set `timestamp` slightly before the actual time of signing,
             // so it doesn't fail if gets resolved too fast.
-            timestamp: Timestamp::now() - BLOCKCHAIN_LAG,
-            payload: payload.into(),
-        };
+            .with_lag_behind(BLOCKCHAIN_LAG);
         #[cfg(feature = "tracing")]
         record_all!(
             Span::current(),
@@ -722,11 +538,6 @@ where
 
         #[cfg(feature = "tracing")]
         tracing::info!(msg.payload, "off-chain message signed");
-
-        debug_assert!(
-            S::verify_offchain_msg(&self.signer.public_key(), &msg, &proof),
-            "signer produced invalid signature",
-        );
 
         Ok(self.wrap_offchain_msg(msg, proof))
     }
@@ -746,118 +557,14 @@ where
             .into()
     }
 
-    #[allow(clippy::doc_markdown)]
-    /// Create a new MPC signer for curve with given domain that can sign
-    /// arbitrary payloads on behalf of [effective account ID](Self::account_id).
-    ///
-    /// # Panics
-    ///
-    /// This method panics if [MPC contract ID](Self::with_mpc_contract_id),
-    /// [relayer](Self::with_relayer) and [client](Self::with_client) are not
-    /// configured for this wallet.
-    ///
-    /// # Examples
-    ///
-    /// On-chain MPC signer currently supports `ed25519` and `secp256k1` curves:
-    ///
-    /// ## EdDSA
-    ///
-    /// ```rust,no_run
-    /// use defuse_wallet_sdk::mpc::kdf::{
-    ///     DeriveSigner, crypto::{Curve, ed25519::Ed25519},
-    /// };
-    /// # use defuse_wallet_sdk::{Wallet, AccountIdRef};
-    /// # use defuse_wallet_ed25519::{
-    /// #   WalletEd25519, WalletEd25519Signer,
-    /// #   crypto::ed25519::ed25519_dalek::SigningKey,
-    /// # };
-    /// # #[tokio::main]
-    /// # async fn main() -> Result<(), Box<dyn core::error::Error>> {
-    /// # let wallet = Wallet::<WalletEd25519>::new(
-    /// #     [0u8; 32],
-    /// #     WalletEd25519Signer(SigningKey::from_bytes(&[0u8; 32])),
-    /// # );
-    ///
-    /// // prepare signer for Ed25519 curve
-    /// let signer = wallet.mpc_signer::<Ed25519>(1).await?;
-    ///
-    /// // derive public key
-    /// let path = "derivation path";
-    /// let public_key = signer.derive_public_key(path);
-    ///
-    /// // sign arbitrary message
-    /// let msg = b"some message";
-    /// let signature = signer.derive_sign(path, msg).await?;
-    ///
-    /// assert!(Ed25519::verify(&public_key, msg, &signature));
-    /// # Ok(()) }
-    /// ```
-    ///
-    /// ## ECDSA
-    ///
-    /// ```rust,no_run
-    /// use defuse_wallet_sdk::mpc::kdf::{
-    ///     DeriveSigner, RecoverableDeriveSigner,
-    ///     crypto::{RecoverableCurve, secp256k1::Secp256k1},
-    /// };
-    /// # use defuse_wallet_sdk::{Wallet, AccountIdRef};
-    /// # use defuse_wallet_ed25519::{
-    /// #   WalletEd25519, WalletEd25519Signer,
-    /// #   crypto::ed25519::ed25519_dalek::SigningKey,
-    /// # };
-    /// # use hex_literal::hex;
-    /// # #[tokio::main]
-    /// # async fn main() -> Result<(), Box<dyn core::error::Error>> {
-    /// # let wallet = Wallet::<WalletEd25519>::new(
-    /// #     [0u8; 32],
-    /// #     WalletEd25519Signer(SigningKey::from_bytes(&[0u8; 32])),
-    /// # );
-    ///
-    /// // prepare signer for secp256k1 curve
-    /// let signer = wallet.mpc_signer::<Secp256k1>(0).await?;
-    ///
-    /// // derive public key
-    /// let path = "derivation path";
-    /// let public_key = signer.derive_public_key(path);
-    ///
-    /// // sign **32-byte prehash** (recoverable)
-    /// let prehash = hex!("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08");
-    /// let (signature, recovery_id) = signer.derive_sign_recoverable(path, &prehash).await?;
-    ///
-    /// assert_eq!(
-    ///     Secp256k1::recover(&prehash, &signature, recovery_id),
-    ///     Some(public_key),
-    /// );
-    /// # Ok(()) }
-    /// ```
-    #[cfg(all(feature = "mpc", feature = "near-kit"))]
-    pub async fn mpc_signer<C>(
-        &self,
-        domain_id: u64,
-    ) -> Result<mpc::MpcOnChainSigner<C>, mpc::Error>
-    where
-        C: mpc::OnChainNearMpcCurve,
-        S: 'static,
-    {
-        mpc::MpcOnChainSigner::from_domain_id(
-            self.clone(),
-            self.mpc_contract_id.clone().expect(
-                "mpc_contract_id is not configured, use `with_mpc_contract_id()` to set one",
-            ),
-            domain_id,
-            self.client(),
-        )
-        .await
-    }
-
     /// Reseed the nonces and invalidate the current block. Use it in case of a collision.
     #[inline]
     pub fn reseed_nonces(&self) {
-        *self.nonces.lock().unwrap() = ConcurrentNonces::new(make_rng());
+        self.nonces.reseed();
     }
 }
 
-impl<S: SignatureSchema> AsRef<AccountIdRef> for Wallet<S> {
+impl AsRef<AccountIdRef> for Wallet {
     /// Returns [effective account ID](Self::account_id) of the wallet.
     #[inline]
     fn as_ref(&self) -> &AccountIdRef {
@@ -865,39 +572,310 @@ impl<S: SignatureSchema> AsRef<AccountIdRef> for Wallet<S> {
     }
 }
 
-impl<S: SignatureSchema> From<&Wallet<S>> for AccountId {
+impl From<&Wallet> for AccountId {
     /// Coverts to [effective account ID](Wallet::account_id) of the wallet.
     #[inline]
-    fn from(wallet: &Wallet<S>) -> Self {
+    fn from(wallet: &Wallet) -> Self {
         wallet.account_id().clone()
     }
 }
 
-impl<S: SignatureSchema> From<Wallet<S>> for AccountId {
+impl From<Wallet> for AccountId {
     /// Coverts to [effective account ID](Wallet::account_id) of the wallet.
     #[inline]
-    fn from(wallet: Wallet<S>) -> Self {
+    fn from(wallet: Wallet) -> Self {
         (&wallet).into()
     }
 }
 
-impl<S> NearSender for Wallet<S>
-where
-    S: SignatureSchema,
-{
-    type Error = anyhow::Error;
+#[cfg(feature = "near-kit")]
+const _: () = {
+    use defuse_wallet::actions::NearAction;
+    use near_kit::{
+        Near, TxSender,
+        protocol::Action,
+        rpc::{AccountState, BlockReference, ExecutionStatus, Finality, RpcError, SendTxResponse},
+        transaction::Final,
+    };
 
-    #[inline]
-    fn account_id(&self) -> Cow<'_, AccountIdRef> {
-        self.account_id().into()
-    }
+    use crate::relayer::{WalletRelayRequest, WalletRelayer};
 
-    async fn send(
-        &self,
-        receiver_id: AccountId,
-        actions: Vec<NearAction>,
-    ) -> Result<SentTransaction, Self::Error> {
-        self.sign_and_send(NearPromise::new(receiver_id).add_actions(actions))
+    impl Wallet {
+        /// Configure Near client for this wallet.
+        ///
+        /// This also [resets chain ID](Self::with_chain_id) with client's one.
+        #[must_use]
+        #[inline]
+        pub fn with_client(mut self, client: impl AsRef<Near>) -> Self {
+            let client = client.as_ref();
+
+            self = self.with_chain_id(client.chain_id());
+            self.client = Some(client.clone());
+
+            self
+        }
+
+        /// Configure [relayer](WalletRelayer) for this wallet.
+        ///
+        /// This is currently required for [`.sign_and_send()`](Self::sign_and_send) to work.
+        #[must_use]
+        #[inline]
+        pub fn with_relayer<R>(mut self, relayer: R) -> Self
+        where
+            R: WalletRelayer + 'static,
+            R::Error: StdError + Send + Sync + 'static,
+        {
+            self.relayer = Some(Arc::new(relayer));
+            self
+        }
+
+        #[inline]
+        fn try_client(&self) -> Option<near_kit::Near> {
+            self.client.clone()
+        }
+
+        #[track_caller]
+        #[inline]
+        fn client(&self) -> near_kit::Near {
+            self.try_client()
+                .expect("client was not configured, use `with_client()` to set one")
+        }
+
+        #[inline]
+        fn try_relayer(&self) -> Option<&dyn self::relayer::DynWalletRelayer> {
+            self.relayer.as_deref()
+        }
+
+        #[track_caller]
+        #[inline]
+        fn relayer(&self) -> &dyn self::relayer::DynWalletRelayer {
+            self.try_relayer()
+                .expect("relayer was not configured, use `with_relayer()` to set one")
+        }
+
+        /// Check if [real account ID](Self::real_account_id) is initialized on-chain.
+        async fn check_initialized(&self) -> Result<bool> {
+            let initialized = match self
+                .client()
+                .rpc()
+                .view_account(
+                    self.real_account_id(),
+                    // check at final block, so that we're sure about it and
+                    // offchain authorizations can be resolved, as well.
+                    BlockReference::Finality(Finality::Final),
+                )
+                .await
+            {
+                Ok(account) => matches!(account.state, AccountState::Initialized),
+                Err(RpcError::AccountNotFound { .. } | RpcError::UninitializedAccount { .. }) => {
+                    false
+                }
+                Err(err) => return Err(err.into()),
+            };
+
+            Ok(initialized)
+        }
+
+        /// Initialize [real account ID](Self::real_account_id) by sending empty [`Request`].
+        ///
+        /// # Panics
+        ///
+        /// This method panics when called on wallet with non-empty configured
+        /// [extension chain](Self::as_extension_of).
+        pub async fn initialize(&self) -> Result<()> {
+            assert!(
+                self.as_extension_chain().is_empty(),
+                "Cannot initialize a wallet with non-empty extension chain. Use `.as_self()` and initialize the real account ID",
+            );
+
+            // sync before sending on-chain txs
+            if self.check_initialized().await? {
+                return Ok(());
+            }
+
+            // initialize real account ID by sending an empty request
+            let sent = self.sign_and_send(Request::new()).await?;
+            let outcome = self
+                .client()
+                .tx_status(&sent.transaction_hash, sent.sender_id)
+                // wait for finalization
+                .wait_until::<Final>()
+                .await?;
+
+            let initialized = outcome
+                .receipts_outcome
+                .iter()
+                // look for a successfull receipt on real account ID with non-empty logs, as it
+                // should contain `signed_request` event
+                .any(|o| {
+                    matches!(o.outcome.status, ExecutionStatus::SuccessValue(_))
+                        && !o.outcome.logs.is_empty()
+                        && o.outcome.executor_id == *self.real_account_id()
+                });
+
+            if !initialized {
+                return Err(anyhow::anyhow!(
+                    "transaction {} did not initialize the wallet {}",
+                    outcome.transaction_hash(),
+                    self.real_account_id(),
+                ));
+            }
+
+            Ok(())
+        }
+
+        /// [Sign](Self::sign) the given on-chain [request](Request) to be
+        /// executed on behalf of [effective account ID](Self::account_id) and
+        /// relay it.
+        ///
+        /// # Panics
+        ///
+        /// This method panics if relayer is not [configured](Self::with_relayer)
+        /// for this wallet.
+        pub async fn sign_and_send(&self, request: impl Into<Request>) -> Result<SendTxResponse> {
+            // check before signing if relayer is set
+            let relayer = self.relayer();
+
+            let (msg, proof) = self.sign(request).await?;
+
+            let mut req = WalletRelayRequest::new(msg, proof);
+            if let Some(state_init) = self.state_init() {
+                req = req.state_init(state_init.clone());
+            }
+
+            relayer.relay_wallet_msg(req).await.context("relayer")
+        }
+
+        /// Create a new MPC signer for curve with given domain that can sign
+        /// arbitrary payloads on behalf of [effective account ID](Self::account_id).
+        ///
+        /// # Panics
+        ///
+        /// This method panics if [MPC contract ID](Self::with_mpc_contract_id),
+        /// [relayer](Self::with_relayer) and [client](Self::with_client) are not
+        /// configured for this wallet.
+        ///
+        /// # Examples
+        ///
+        /// On-chain MPC signer currently supports `ed25519` and `secp256k1` curves:
+        ///
+        /// ## EdDSA
+        ///
+        /// ```rust,no_run
+        /// use defuse_wallet_sdk::mpc::kdf::{
+        ///     DeriveExt, crypto::{Curve, ed25519::Ed25519},
+        /// };
+        /// # use defuse_wallet_sdk::{Wallet, AccountIdRef};
+        /// # use defuse_wallet_ed25519::{
+        /// #   WalletEd25519,
+        /// #   crypto::ed25519::ed25519_dalek::SigningKey,
+        /// # };
+        /// # #[tokio::main(flavor = "local")]
+        /// # async fn main() -> Result<(), Box<dyn core::error::Error>> {
+        /// # let wallet = Wallet::new::<WalletEd25519>(
+        /// #     [0u8; 32],
+        /// #     SigningKey::from_bytes(&[0u8; 32]),
+        /// # );
+        ///
+        /// // prepare signer for Ed25519 curve
+        /// let signer = wallet.mpc_signer::<Ed25519>(1).await?;
+        ///
+        /// // derive public key
+        /// let path = "derivation path";
+        /// let public_key = signer.derive_public_key(path);
+        ///
+        /// // sign arbitrary message
+        /// let msg = b"some message";
+        /// let signature = signer.derive_sign(path, msg).await?;
+        ///
+        /// assert!(Ed25519::verify(&public_key, msg, &signature));
+        /// # Ok(()) }
+        /// ```
+        ///
+        /// ## ECDSA
+        ///
+        /// ```rust,no_run
+        /// use defuse_wallet_sdk::mpc::kdf::{
+        ///     DeriveExt,
+        ///     crypto::{RecoverableCurve, secp256k1::Secp256k1},
+        /// };
+        /// # use defuse_wallet_sdk::{Wallet, AccountIdRef};
+        /// # use defuse_wallet_ed25519::{
+        /// #   WalletEd25519,
+        /// #   crypto::ed25519::ed25519_dalek::SigningKey,
+        /// # };
+        /// # use hex_literal::hex;
+        /// # #[tokio::main(flavor = "local")]
+        /// # async fn main() -> Result<(), Box<dyn core::error::Error>> {
+        /// # let wallet = Wallet::new::<WalletEd25519>(
+        /// #     [0u8; 32],
+        /// #     SigningKey::from_bytes(&[0u8; 32]),
+        /// # );
+        ///
+        /// // prepare signer for secp256k1 curve
+        /// let signer = wallet.mpc_signer::<Secp256k1>(0).await?;
+        ///
+        /// // derive public key
+        /// let path = "derivation path";
+        /// let public_key = signer.derive_public_key(path);
+        ///
+        /// // sign **32-byte prehash** (recoverable)
+        /// let prehash = hex!("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08");
+        /// let (signature, recovery_id) = signer.derive_sign_recoverable(path, &prehash).await?;
+        ///
+        /// assert_eq!(
+        ///     Secp256k1::recover(&prehash, &signature, recovery_id),
+        ///     Some(public_key),
+        /// );
+        /// # Ok(()) }
+        /// ```
+        #[cfg(feature = "mpc")]
+        pub async fn mpc_signer<C>(
+            &self,
+            domain_id: u64,
+        ) -> Result<mpc::MpcOnChainSigner<C, Self>, mpc::Error>
+        where
+            C: mpc::OnChainNearMpcCurve,
+        {
+            mpc::MpcOnChainSigner::from_domain_id(
+                self.clone(),
+                self.mpc_contract_id.clone().expect(
+                    "mpc_contract_id is not configured, use `with_mpc_contract_id()` to set one",
+                ),
+                domain_id,
+                self.client(),
+            )
             .await
+        }
     }
-}
+
+    impl TxSender for Wallet {
+        type Output = SendTxResponse;
+
+        type SendError = anyhow::Error;
+
+        #[inline]
+        fn account_id(&self) -> &AccountId {
+            self.account_id()
+        }
+
+        #[inline]
+        fn chain_id(&self) -> &str {
+            self.chain_id()
+        }
+
+        async fn send(
+            &self,
+            receiver_id: AccountId,
+            actions: Vec<Action>,
+        ) -> Result<Self::Output, Self::SendError> {
+            let actions = actions
+                .into_iter()
+                .map(|a| NearAction::from_kit(a).context("unsupported action"))
+                .collect::<Result<Vec<_>, _>>()?;
+
+            self.sign_and_send(NearPromise::new(receiver_id).add_actions(actions))
+                .await
+        }
+    }
+};
