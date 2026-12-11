@@ -11,17 +11,20 @@ use defuse_wallet::{RawStateInit, RequestMessage};
 use impl_tools::autoimpl;
 use near_kit::{
     Error, Gas, NearToken, SigningNear,
+    json_types::Base64VecU8,
     protocol::{Action, InvalidTxError},
     rpc::{RpcError, SendTxResponse},
     transaction::{Included, WaitLevel},
 };
 use serde::{Deserialize, Serialize};
+use serde_with::{base64::Base64, serde_as};
 
-use crate::{BLOCKCHAIN_LAG, Proof, client::WalletContract};
+use crate::{BLOCKCHAIN_LAG, client::WalletContract};
 
 /// Request for [relaying](WalletRelayer) messages
 /// to [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed)
 /// method on [`msg.signer_id`](field@RequestMessage::signer_id) contract.
+#[serde_as]
 #[cfg_attr(feature = "schemars-v0_8", derive(::schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WalletRelayRequest {
@@ -37,14 +40,15 @@ pub struct WalletRelayRequest {
     pub msg: RequestMessage,
 
     /// Proof (i.e. signature)
-    pub proof: Proof,
+    #[serde_as(as = "Base64")]
+    pub proof: Vec<u8>,
     // TODO: gas hint?
 }
 
 impl WalletRelayRequest {
     #[must_use]
     #[inline]
-    pub fn new(msg: RequestMessage, proof: impl Into<String>) -> Self {
+    pub fn new(msg: RequestMessage, proof: impl Into<Vec<u8>>) -> Self {
         Self {
             state_init: None,
             msg,
@@ -114,7 +118,7 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
         }
 
         tx = tx.add_action(
-            WalletContract::w_execute_signed(&request.msg, &request.proof).gas(MAX_GAS),
+            WalletContract::w_execute_signed(&request.msg, Base64VecU8(request.proof)).gas(MAX_GAS),
         );
 
         tokio::time::timeout(

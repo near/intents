@@ -40,10 +40,10 @@ impl<S> WalletEd25519Signer<S>
 where
     S: Signer<Ed25519>,
 {
-    async fn sign_hash(&self, hash: &[u8; 32]) -> Result<Proof, S::Error> {
+    async fn sign_hash(&self, hash: &[u8; 32]) -> Result<Ed25519Signature, S::Error> {
         let sig = self.0.sign(hash).await?;
 
-        Ok(Ed25519Signature::from(sig).to_string())
+        Ok(Ed25519Signature::from(sig))
     }
 }
 
@@ -58,15 +58,15 @@ where
         self.0.public_key().into()
     }
 
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
-        self.sign_hash(&msg.hash()).await
+    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Vec<u8>, Self::Error> {
+        self.sign_hash(&msg.hash()).await.map(Into::into)
     }
 
     async fn sign_offchain_msg(
         &self,
         msg: &defuse_wallet::offchain::OffchainMessage,
     ) -> Result<Proof, Self::Error> {
-        self.sign_hash(&msg.hash()).await
+        self.sign_hash(&msg.hash()).await.map(|p| p.to_string())
     }
 }
 
@@ -78,15 +78,15 @@ impl WalletSigner<WalletEd25519> for ed25519_dalek::SigningKey {
         WalletEd25519Signer(self).public_key()
     }
 
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
-        WalletEd25519Signer(self).sign_hash(&msg.hash()).await
+    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Vec<u8>, Self::Error> {
+        WalletEd25519Signer(self).sign_request_msg(msg).await
     }
 
     async fn sign_offchain_msg(
         &self,
         msg: &defuse_wallet::offchain::OffchainMessage,
     ) -> Result<Proof, Self::Error> {
-        WalletEd25519Signer(self).sign_hash(&msg.hash()).await
+        WalletEd25519Signer(self).sign_offchain_msg(msg).await
     }
 }
 

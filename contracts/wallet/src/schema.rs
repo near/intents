@@ -23,7 +23,7 @@ pub trait SignatureSchema {
     ///
     /// Used by the [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed) contract method.
     #[must_use = "check if verification passed"]
-    fn verify_request_msg(public_key: &Self::PublicKey, msg: &RequestMessage, proof: &str) -> bool;
+    fn verify_request_msg(public_key: &Self::PublicKey, msg: &RequestMessage, proof: &[u8]) -> bool;
 
     /// Verify given proof over the NEP-641 offchain message in respect to the public key
     /// and return whether verification passed.

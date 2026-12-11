@@ -168,6 +168,7 @@ pub struct Wallet {
     /// Signer
     signer: Arc<dyn DynWalletSigner>,
 
+    // TODO: RPC only?
     /// Near client
     #[cfg(feature = "near-kit")]
     client: Option<near_kit::Near>,
@@ -440,7 +441,7 @@ impl Wallet {
         msg.timeout_secs,
         msg.hash,
     )))]
-    pub async fn sign(&self, request: impl Into<Request>) -> Result<(RequestMessage, Proof)> {
+    pub async fn sign(&self, request: impl Into<Request>) -> Result<(RequestMessage, Vec<u8>)> {
         let msg = self.wrap_request_msg(request);
 
         #[cfg(feature = "tracing")]
@@ -469,7 +470,8 @@ impl Wallet {
     #[inline]
     fn wrap_request_msg(&self, request: impl Into<Request>) -> RequestMessage {
         RequestMessage {
-            pay_for_gas: false, // TODO: add support for External Contract Calls
+            // TODO
+            pay_for_gas: self.relayer.is_none(), // TODO: add support for External Contract Calls
             chain_id: self.chain_id.clone(),
             // signer is the real account ID
             signer_id: self.real_account_id().clone(),
@@ -592,10 +594,13 @@ impl From<Wallet> for AccountId {
 const _: () = {
     use defuse_wallet::actions::NearAction;
     use near_kit::{
-        Near, TxSender,
-        protocol::Action,
-        rpc::{AccountState, BlockReference, ExecutionStatus, Finality, RpcError, SendTxResponse},
-        transaction::Final,
+        Error as KitError, Near, TxSender,
+        protocol::{Action, ExternalCall},
+        rpc::{
+            AccountState, BlockReference, ExecutionStatus, Finality, RpcError, SendTxResponse,
+            TxExecutionStatus,
+        },
+        transaction::{Final, Included, WaitLevel},
     };
 
     use crate::relayer::{WalletRelayRequest, WalletRelayer};
@@ -612,6 +617,12 @@ const _: () = {
             self = self.with_chain_id(client.chain_id());
             self.client = Some(client.clone());
 
+            self
+        }
+
+        // TODO: docs, rename?
+        pub fn no_relayer(mut self) -> Self {
+            self.relayer.take();
             self
         }
 
@@ -733,17 +744,39 @@ const _: () = {
         /// This method panics if relayer is not [configured](Self::with_relayer)
         /// for this wallet.
         pub async fn sign_and_send(&self, request: impl Into<Request>) -> Result<SendTxResponse> {
-            // check before signing if relayer is set
-            let relayer = self.relayer();
-
             let (msg, proof) = self.sign(request).await?;
 
-            let mut req = WalletRelayRequest::new(msg, proof);
-            if let Some(state_init) = self.state_init() {
-                req = req.state_init(state_init.clone());
-            }
+            if let Some(relayer) = self.try_relayer() {
+                let mut req = WalletRelayRequest::new(msg, proof);
+                if let Some(state_init) = self.state_init() {
+                    req = req.state_init(state_init.clone());
+                }
+                relayer.relay_wallet_msg(req).await.context("relayer")
+            } else {
+                #[derive(BorshSerialize)]
+                struct WalletEcc {
+                    msg: RequestMessage,
+                    proof: Vec<u8>,
+                }
 
-            relayer.relay_wallet_msg(req).await.context("relayer")
+                let mut call = ExternalCall::new(
+                    self.real_account_id(),
+                    borsh::to_vec(&WalletEcc { msg, proof }).unwrap(),
+                );
+                if let Some(state_init) = self.state_init() {
+                    call = call.with_state_init(state_init.clone());
+                }
+
+                self.client()
+                    .rpc()
+                    .send_external_call(&call, TxExecutionStatus::Included)
+                    .await
+                    .map_err(Into::<KitError>::into)
+                    .and_then(|resp| {
+                        Included::convert(resp, self.real_account_id()).map_err(Into::into)
+                    })
+                    .context("external call")
+            }
         }
 
         /// Create a new MPC signer for curve with given domain that can sign
