@@ -1268,12 +1268,14 @@ dependencies = [
  "borsh",
  "bs58 0.5.1",
  "defuse-crypto",
+ "defuse-digest",
  "derive_more",
  "ed25519-dalek 3.0.0",
  "futures-util",
  "hex-literal",
  "impl-tools 0.13.0",
  "k256",
+ "ml-dsa",
  "near-sdk",
  "p256",
  "rand 0.10.3",
@@ -1852,6 +1854,27 @@ dependencies = [
  "near-sdk",
  "rand 0.10.3",
  "rstest",
+ "tokio",
+ "tokio-test",
+]
+
+[[package]]
+name = "defuse-wallet-ml-dsa-65"
+version = "0.1.0"
+dependencies = [
+ "defuse-crypto",
+ "defuse-wallet",
+ "defuse-wallet-ml-dsa-65",
+ "defuse-wallet-sdk",
+ "derive_more",
+ "hex-literal",
+ "near-kit",
+ "near-kit-sandbox",
+ "near-sdk",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "sha2 0.11.1",
  "tokio",
  "tokio-test",
 ]

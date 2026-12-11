@@ -15,8 +15,8 @@ A generic minimalistic wallet smart-contract that enables for true *sharded* and
   added/removed by the signer or other installed extensions. Enables 2FA, social
   recovery and more.
 * Can support *any* [**signing standards**](#signing-standards). As of now, we
-  have support for **passkeys** (both `p256` and `ed25519`). Additional variants
-  can be implemented by *anyone* in the future.
+  have support for **passkeys** (both `p256` and `ed25519`) and post-quantum
+  `ml-dsa-65`. Additional variants can be implemented by *anyone* in the future.
 * **Non-sequential** timeout-based [nonces](#nonces) enable *concurrent* request
   and avoid head-of-line blocking.
 * `AccountIds` are [deterministically derived](https://github.com/near/NEPs/blob/master/neps/nep-0655.md#derivation)

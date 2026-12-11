@@ -5,6 +5,8 @@ pub use self::curve::*;
 
 #[cfg(feature = "ed25519")]
 pub mod ed25519;
+#[cfg(feature = "ml-dsa")]
+pub mod ml_dsa;
 #[cfg(feature = "p256")]
 pub mod p256;
 #[cfg(feature = "secp256k1")]
