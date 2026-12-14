@@ -4,6 +4,10 @@ pub mod client;
 pub mod contract;
 mod error;
 mod events;
+#[cfg(feature = "serde")]
+mod metadata;
 mod state;
 
+#[cfg(feature = "serde")]
+pub use self::metadata::CodeMetadata;
 pub use self::{error::*, events::*, state::*};

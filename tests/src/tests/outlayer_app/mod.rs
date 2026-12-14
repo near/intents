@@ -4,7 +4,7 @@ use defuse_sandbox::{
     account::AccountExt,
     extensions::outlayer_app::{
         OutlayerAppDeployerExt, OutlayerAppExt,
-        contract::{OaEvent, State as OutlayerState},
+        contract::{CodeMetadata, OaEvent, State as OutlayerState},
     },
     kit::{
         NearToken, SigningNear,
@@ -74,6 +74,13 @@ async fn test_deploy_with_pre_approved_hash(#[future(awt)] outlayer_app_env: Out
         .await;
 
     assert_eq!(instance.oa_code_hash().await.unwrap().0, code_hash);
+    assert_eq!(
+        instance.oa_code_metadata().await.unwrap(),
+        CodeMetadata {
+            code_url: EXAMPLE_URL.into(),
+            code_hash: code_hash.into(),
+        }
+    );
 }
 
 #[rstest]
@@ -116,6 +123,13 @@ async fn test_event_set_code(#[future(awt)] outlayer_app_env: OutlayerAppEnv) {
         .await
         .unwrap();
 
+    assert_eq!(
+        instance.oa_code_metadata().await.unwrap(),
+        CodeMetadata {
+            code_url: new_url.clone(),
+            code_hash: new_hash,
+        },
+    );
     itertools::assert_equal(
         result.logs(),
         vec![
