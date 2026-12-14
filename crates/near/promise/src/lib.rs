@@ -2,10 +2,12 @@ pub mod actions;
 
 pub use near_account_id::{AccountId, AccountIdRef};
 pub use near_gas::NearGas as Gas;
-pub use near_global_contracts::{GlobalContractId, StateInit, StateInitV1};
+pub use near_global_contracts::{
+    GlobalContractId, RawStateInit, UniversalStateInit, UniversalStateInitV1,
+};
 pub use near_token::NearToken;
 
-use self::actions::{DeterministicStateInit, FunctionCall, NearAction, Transfer};
+use self::actions::{FunctionCall, NearAction, Transfer, UniversalStateInitAction};
 
 #[must_use = "promises do nothing unless you `.build()` them"]
 #[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]
@@ -58,6 +60,14 @@ impl NearPromise {
         }
     }
 
+    /// Create a new promise to the receiver derived from given initialization state and
+    /// add an action to [initialize](Self::state_init) it.
+    #[inline]
+    pub fn init(state_init: impl Into<RawStateInit>, deposit: NearToken) -> Self {
+        let state_init = state_init.into();
+        Self::new(state_init.derive_account_id_unchecked()).state_init(state_init, deposit)
+    }
+
     /// Set an account where all failed/unused deposits should be refunded
     /// instead of the caller contract itself.
     #[inline]
@@ -66,18 +76,21 @@ impl NearPromise {
         self
     }
 
+    /// Initialize the receiver with given initialization state and deposit given amount
+    /// for storage staking.
+    ///
+    /// The attached amount will only be used for storage staking in case when the receiver
+    /// account gets initialized by this action. Unused amount, if any, will be refunded to
+    /// [`refund_to`](field@Self::refund_to) or predecessor, otherwise.
+    #[inline]
+    pub fn state_init(self, state_init: impl Into<RawStateInit>, deposit: NearToken) -> Self {
+        self.add_action(UniversalStateInitAction::new(state_init).deposit(deposit))
+    }
+
+    /// Add an action to transfer a given amount of NEAR tokens to the receiver.
     #[inline]
     pub fn transfer(self, amount: NearToken) -> Self {
         self.add_action(Transfer { amount })
-    }
-
-    #[inline]
-    pub fn deterministic_state_init(
-        self,
-        state_init: impl Into<StateInit>,
-        deposit: NearToken,
-    ) -> Self {
-        self.add_action(DeterministicStateInit::new(state_init).deposit(deposit))
     }
 
     /// Add `FunctionCall` action to this promise
@@ -165,8 +178,8 @@ impl NearPromise {
             .fold(NearToken::ZERO, NearToken::saturating_add)
     }
 
-    /// Returns an esitmate of mininum gas required to execute all
-    /// actions in this promise.
+    /// Returns an esitmate of mininum gas required to execute all actions in this promise.
+    /// Note that real execution costs may differ when executed on-chain.
     ///
     /// # Examples
     ///
@@ -182,6 +195,7 @@ impl NearPromise {
     ///
     /// assert!(p.estimate_gas() >= Gas::from_tgas(55));
     /// ```
+    #[cfg(feature = "borsh")]
     #[inline]
     pub fn estimate_gas(&self) -> Gas {
         const PROMISE_CREATE_BASE: Gas = Gas::from_ggas(500);
@@ -226,17 +240,40 @@ impl Extend<NearAction> for NearPromise {
     }
 }
 
-impl From<StateInit> for NearPromise {
+#[cfg(feature = "borsh")]
+impl From<&UniversalStateInit> for NearPromise {
     #[inline]
-    fn from(state_init: StateInit) -> Self {
-        Self::new(state_init.derive_account_id()).add_action(state_init)
+    fn from(state_init: &UniversalStateInit) -> Self {
+        RawStateInit::from(state_init).into()
+    }
+}
+
+#[cfg(feature = "borsh")]
+impl From<UniversalStateInit> for NearPromise {
+    #[inline]
+    fn from(state_init: UniversalStateInit) -> Self {
+        (&state_init).into()
+    }
+}
+
+#[cfg(feature = "borsh")]
+impl From<UniversalStateInitV1> for NearPromise {
+    #[inline]
+    fn from(state_init: UniversalStateInitV1) -> Self {
+        RawStateInit::from(state_init).into()
+    }
+}
+
+impl From<RawStateInit> for NearPromise {
+    #[inline]
+    fn from(state_init: RawStateInit) -> Self {
+        Self::init(state_init, NearToken::ZERO)
     }
 }
 
 #[cfg(all(test, feature = "borsh"))]
 mod tests {
     use hex_literal::hex;
-    use near_global_contracts::StateInitV1;
     use rstest::rstest;
 
     use super::*;
@@ -246,13 +283,9 @@ mod tests {
     const GLOBAL_ID: &AccountIdRef = AccountIdRef::new_or_panic("global.near");
 
     #[rstest]
-    #[case(
+    #[case::receiver_id(
         NearPromise::new(RECEIVER_ID)
             .refund_to(REFUND_TO)
-            .deterministic_state_init(
-                StateInitV1::code(GLOBAL_ID.to_owned()),
-                NearToken::from_near(1),
-            )
             .function_call(
                 FunctionCall::name("foo")
                     .args([0x12, 0x34, 0x56, 0x78])
@@ -261,7 +294,23 @@ mod tests {
                     .unused_gas_weight(2)
             )
             .transfer(NearToken::from_near(3)),
-        hex!("0d00000072656365697665722e6e656172010b000000726566756e642e6e656172030000000b00010b000000676c6f62616c2e6e65617200000000000000a1edccce1bc2d30000000000000203000000666f6f040000001234567800000042db999d3784a701000000000000a014e332260000020000000000000003000000e3c8666c53467b020000000000"),
+        hex!("0d00000072656365697665722e6e656172010b000000726566756e642e6e656172020000000203000000666f6f040000001234567800000042db999d3784a701000000000000a014e332260000020000000000000003000000e3c8666c53467b020000000000"),
+    )]
+    #[case::state_init(
+        NearPromise::init(
+            UniversalStateInitV1::default().with_code(GLOBAL_ID.to_owned()),
+            NearToken::from_near(1),
+        )
+            .refund_to(REFUND_TO)
+            .function_call(
+                FunctionCall::name("foo")
+                    .args([0x12, 0x34, 0x56, 0x78])
+                    .attach_deposit(NearToken::from_near(2))
+                    .gas(Gas::from_tgas(42))
+                    .unused_gas_weight(2)
+            )
+            .transfer(NearToken::from_near(3)),
+        hex!("360000003075366e737132367a316a6a7a793471716b3234707971626d7a7933746d79686164737135376d726b77616532343563337232733030010b000000726566756e642e6e656172030000000f1a0000000001010b000000676c6f62616c2e6e6561720000000000000000000000a1edccce1bc2d30000000000000203000000666f6f040000001234567800000042db999d3784a701000000000000a014e332260000020000000000000003000000e3c8666c53467b020000000000"),
     )]
     fn borsh_has_not_changed(#[case] p: NearPromise, #[case] expected: impl Into<Vec<u8>>) {
         let serialized = borsh::to_vec(&p).unwrap();

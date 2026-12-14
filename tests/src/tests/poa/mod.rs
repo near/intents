@@ -56,10 +56,10 @@ async fn deploy_mint(#[future(awt)] root: SigningNear) {
     assert_eq!(ft1.balance_of(user.account_id()).await.unwrap(), 0);
 
     join!(
-        ft1.storage_deposit(root.account_id(), NearToken::from_near(1))
+        ft1.storage_deposit(root.account_id(), NearToken::from_near(1), true)
             .into_future()
             .map(|r| r.unwrap().checked().unwrap()),
-        ft1.storage_deposit(user.account_id(), NearToken::from_near(1))
+        ft1.storage_deposit(user.account_id(), NearToken::from_near(1), true)
             .into_future()
             .map(|r| r.unwrap().checked().unwrap()),
     );

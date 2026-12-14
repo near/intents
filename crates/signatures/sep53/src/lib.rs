@@ -1,7 +1,7 @@
 //! [SEP-53](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0053.md) Signed Data Standard
 
 use defuse_crypto::{Curve, ed25519::Ed25519};
-use defuse_digest::{Digest, sha2::Sha256};
+use near_digest::{Digest, sha2::Sha256};
 
 /// [SEP-53](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0053.md) Signed Data Standard
 pub struct Sep53;

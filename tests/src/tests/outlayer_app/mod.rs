@@ -1,4 +1,3 @@
-use defuse_digest::{Digest, sha2::Sha256};
 use defuse_sandbox::{
     AsNep297Event,
     account::AccountExt,
@@ -13,6 +12,7 @@ use defuse_sandbox::{
     root,
 };
 use defuse_test_utils::wasms::OUTLAYER_APP_WASM;
+use near_digest::{Digest, sha2::Sha256};
 use rstest::{fixture, rstest};
 
 const EXAMPLE_URL: &str = "https://example.com/contract.wasm";

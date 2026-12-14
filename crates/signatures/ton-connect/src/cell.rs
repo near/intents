@@ -1,4 +1,4 @@
-use defuse_digest::sha2::Sha256;
+use near_digest::sha2::Sha256;
 use tlb_ton::{
     Cell, MsgAddress, Ref, SnakeData,
     bits::{NoArgs, ser::BitWriterExt},

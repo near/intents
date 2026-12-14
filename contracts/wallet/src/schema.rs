@@ -17,6 +17,7 @@ pub trait SignatureSchema {
     /// method.
     type PublicKey;
 
+    // TODO: make proof bytes?
     /// Verify given proof over the request message in respect to the public key
     /// and return whether verification passed.
     ///

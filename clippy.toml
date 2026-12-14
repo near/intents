@@ -1,0 +1,9 @@
+doc-valid-idents = [
+  "AccountId",
+  "AccountIds",
+  "DoS",
+  "ECDSA",
+  "EdDSA",
+  "UniversalAccountId",
+  "..",
+]

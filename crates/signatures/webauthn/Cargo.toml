@@ -9,7 +9,7 @@ repository.workspace = true
 
 [dependencies]
 defuse-crypto = { workspace = true, features = ["serde"] }
-defuse-digest = { workspace = true, features = ["sha2"] }
+near-digest = { workspace = true, features = ["sha2"] }
 
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

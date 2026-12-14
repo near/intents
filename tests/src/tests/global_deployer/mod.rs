@@ -1,7 +1,6 @@
 #[cfg(feature = "escrow-swap")]
 mod deploy_escrow_swap;
 
-use defuse_digest::{Digest, sha2::Sha256};
 use defuse_sandbox::{
     AsNep297Event,
     account::AccountExt,
@@ -26,6 +25,7 @@ use defuse_sandbox::{
 };
 use defuse_test_utils::{asserts::ResultAssertsExt, wasms::MT_RECEIVER_STUB_WASM};
 use futures::{FutureExt, future::join_all};
+use near_digest::{Digest, sha2::Sha256};
 use rstest::{fixture, rstest};
 use std::{
     future::IntoFuture,
@@ -236,7 +236,7 @@ async fn test_refund_storage_deposit_when_its_not_enough_to_cover_storage_costs(
     let owner = root.create_subaccount("dummy", initial_balance).await;
 
     assert_eq!(
-        root.balance(owner.account_id()).await.unwrap().total,
+        root.account(owner.account_id()).await.unwrap().amount,
         initial_balance
     );
 
@@ -249,10 +249,10 @@ async fn test_refund_storage_deposit_when_its_not_enough_to_cover_storage_costs(
         .unwrap();
 
     assert_eq!(
-        root.balance(controller_instance.contract_id())
+        root.account(controller_instance.contract_id())
             .await
             .unwrap()
-            .total,
+            .amount,
         NearToken::from_near(0)
     );
 
@@ -277,7 +277,7 @@ async fn test_refund_storage_deposit_when_its_not_enough_to_cover_storage_costs(
         .await
         .assert_err_contains("NEAR to cover storage cost");
 
-    let after = root.balance(owner.account_id()).await.unwrap().total;
+    let after = root.account(owner.account_id()).await.unwrap().amount;
 
     // NOTE: we expect the storage deposit to be refunded lets account for 10% less because
     // some balance is used to cover fees
@@ -716,7 +716,7 @@ async fn test_refund_excessive_deposit_attached_to_deploy(
     let owner = root.create_implicit(initial_balance).await;
 
     assert_eq!(
-        root.balance(owner.account_id()).await.unwrap().total,
+        root.account(owner.account_id()).await.unwrap().amount,
         initial_balance
     );
 
@@ -729,10 +729,10 @@ async fn test_refund_excessive_deposit_attached_to_deploy(
         .unwrap();
 
     assert_eq!(
-        root.balance(controller_instance.contract_id())
+        root.account(controller_instance.contract_id())
             .await
             .unwrap()
-            .total,
+            .amount,
         NearToken::from_near(0)
     );
 
@@ -757,10 +757,10 @@ async fn test_refund_excessive_deposit_attached_to_deploy(
         .unwrap();
 
     assert!(
-        root.balance(controller_instance.contract_id())
+        root.account(controller_instance.contract_id())
             .await
             .unwrap()
-            .total
+            .amount
             < NearToken::from_millinear(900)
     );
 }
@@ -883,10 +883,10 @@ async fn test_post_deploy_does_not_run_on_failed_deploy(
 
     // Instance has 0 balance
     assert_eq!(
-        root.balance(controller_instance.contract_id())
+        root.account(controller_instance.contract_id())
             .await
             .unwrap()
-            .total,
+            .amount,
         NearToken::from_near(0)
     );
 
@@ -1097,10 +1097,10 @@ async fn test_deploy_with_zero_deposit_and_prefunded_account(
         .unwrap();
 
     assert_eq!(
-        root.balance(controller_instance.contract_id())
+        root.account(controller_instance.contract_id())
             .await
             .unwrap()
-            .total,
+            .amount,
         NearToken::from_near(0)
     );
 
@@ -1113,10 +1113,10 @@ async fn test_deploy_with_zero_deposit_and_prefunded_account(
         .unwrap();
 
     assert_eq!(
-        root.balance(controller_instance.contract_id())
+        root.account(controller_instance.contract_id())
             .await
             .unwrap()
-            .total,
+            .amount,
         NearToken::from_near(50)
     );
 
@@ -1192,7 +1192,7 @@ async fn test_concurrent_transfer_does_not_inflate_refund(
     let senders: Vec<SigningNear> =
         join_all((0..num_senders).map(|_| root.create_implicit(NearToken::from_near(10)))).await;
 
-    let owner_balance_before_deploy = root.balance(owner.account_id()).await.unwrap().total;
+    let owner_balance_before_deploy = root.account(owner.account_id()).await.unwrap().amount;
 
     let deploy_deposit = NearToken::from_near(50);
 
@@ -1223,7 +1223,7 @@ async fn test_concurrent_transfer_does_not_inflate_refund(
         mt_stub_hash,
     );
 
-    let owner_balance_after = root.balance(owner.account_id()).await.unwrap().total;
+    let owner_balance_after = root.account(owner.account_id()).await.unwrap().amount;
     // Some transfers land between gd_deploy and gd_post_deploy, inflating
     // account_balance well above initial_balance + attached_deposit. The refund
     // cap `min(excess, attached_deposit)` limits refund to 50 NEAR
@@ -1238,10 +1238,10 @@ async fn test_concurrent_transfer_does_not_inflate_refund(
 
     let owner_spent = owner_balance_before_deploy.saturating_sub(owner_balance_after);
     let contract_balance_after = root
-        .balance(controller_instance.contract_id())
+        .account(controller_instance.contract_id())
         .await
         .unwrap()
-        .total;
+        .amount;
     let transferred_amount = transfer_amount.checked_mul(num_senders).unwrap();
 
     // There can be 2 options:

@@ -8,7 +8,7 @@ pub mod p256;
 use core::marker::PhantomData;
 
 use defuse_crypto::Curve;
-use defuse_digest::{Digest, sha2::Sha256};
+use near_digest::{Digest, sha2::Sha256};
 use serde::{Deserialize, Serialize};
 use serde_with::{
     base64::{Base64, UrlSafe},

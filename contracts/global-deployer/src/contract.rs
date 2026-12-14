@@ -42,8 +42,8 @@ pub trait GlobalDeployer {
 #[cfg(feature = "_contract")]
 #[cfg_attr(not(near), allow(dead_code))]
 const _: () = {
-    use defuse_digest::{Digest, sha2::Sha256};
     use near_account_id::AccountIdRef;
+    use near_digest::{Digest, sha2::Sha256};
     use near_sdk::{FunctionError, Gas, NearToken, PanicOnDefault, env, near};
 
     use crate::{ApprovalReason, Error, GdEvent, State};

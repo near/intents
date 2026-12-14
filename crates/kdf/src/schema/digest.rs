@@ -9,7 +9,7 @@ use super::Schema;
 /// ```rust
 /// use defuse_kdf::schema::{digest::Digest, Schema};
 /// # use hex_literal::hex;
-/// use defuse_digest::sha3::Sha3_256;
+/// use near_digest::sha3::Sha3_256;
 ///
 /// let schema = Digest::<Sha3_256>::default();
 /// assert_eq!(
@@ -29,7 +29,7 @@ where
     /// ```rust
     /// use defuse_kdf::schema::{digest::Digest, Schema};
     /// # use hex_literal::hex;
-    /// use defuse_digest::{Digest as _, sha3::Sha3_256};
+    /// use near_digest::{Digest as _, sha3::Sha3_256};
     ///
     /// let schema = Digest::new(Sha3_256::new_with_prefix(b"prefix"));
     /// assert_eq!(

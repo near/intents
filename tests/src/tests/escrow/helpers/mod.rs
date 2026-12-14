@@ -76,7 +76,7 @@ impl Env {
         .unwrap();
 
         join_all([&src_ft, &dst_ft].into_iter().map(|ft| {
-            ft.storage_deposit(verifier.contract_id(), NearToken::from_millinear(2))
+            ft.storage_deposit(verifier.contract_id(), NearToken::from_millinear(2), true)
                 .into_future()
                 .map(|r| r.unwrap().checked().unwrap())
         }))

@@ -10,9 +10,8 @@ use defuse_crypto::{
     fmt::{ParseCurveError, TypedCurve, checked_base58_decode_array},
     secp256k1::{Secp256k1, Secp256k1RecoverableSignature, Secp256k1UncompressedPublicKey},
 };
-use defuse_digest::{Digest, sha3::Keccak256};
 use defuse_nep413::Nep413;
-use near_account_id::AccountId;
+use near_global_contracts::PublicKeyHandle;
 
 use crate::OffchainMessage;
 
@@ -150,25 +149,6 @@ pub enum PublicKey {
     // TODO: MlDsa65 (full, not hashed) = 2,
 }
 
-impl PublicKey {
-    /// Derive implicit account ID from this public key
-    #[inline]
-    pub fn to_implicit_account_id(&self) -> AccountId {
-        match self {
-            Self::Ed25519(pk) => {
-                // https://docs.near.org/concepts/protocol/account-id#implicit-address
-                hex::encode(pk)
-            }
-            Self::Secp256k1(pk) => {
-                // https://ethereum.org/en/developers/docs/accounts/#account-creation
-                format!("0x{}", hex::encode(&Keccak256::digest(pk)[12..32]))
-            }
-        }
-        .try_into()
-        .unwrap_or_else(|_| unreachable!())
-    }
-}
-
 impl Debug for PublicKey {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -206,6 +186,23 @@ impl FromStr for PublicKey {
                 .map(Into::into),
             _ => Err(ParseCurveError::WrongCurveType),
         }
+    }
+}
+
+impl From<&PublicKey> for PublicKeyHandle {
+    #[inline]
+    fn from(pk: &PublicKey) -> Self {
+        match pk {
+            PublicKey::Ed25519(pk) => Self::ED25519(pk.0),
+            PublicKey::Secp256k1(pk) => Self::SECP256K1(pk.0),
+        }
+    }
+}
+
+impl From<PublicKey> for PublicKeyHandle {
+    #[inline]
+    fn from(pk: PublicKey) -> Self {
+        (&pk).into()
     }
 }
 

@@ -80,6 +80,7 @@ async fn native_withdraw_intent(
         .transfer_call(
             env.defuse.contract_id(),
             total_amount_yocto,
+            None,
             DepositMessage::new(other_user.account_id().clone()).to_string(),
         )
         .gas(Gas::from_tgas(300))

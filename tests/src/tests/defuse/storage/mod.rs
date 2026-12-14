@@ -65,10 +65,10 @@ async fn storage_deposit_success(
     // For intents contract to have a balance in wnear, we make a storage deposit for it
     futures::join!(
         env.wnear
-            .storage_deposit(env.defuse.contract_id(), NearToken::from_near(1))
+            .storage_deposit(env.defuse.contract_id(), NearToken::from_near(1), true)
             .into_future()
             .map(|r| r.unwrap().checked().unwrap()),
-        ft.storage_deposit(user.account_id(), NearToken::from_near(1))
+        ft.storage_deposit(user.account_id(), NearToken::from_near(1), true)
             .into_future()
             .map(|r| r.unwrap().checked().unwrap()),
     );
@@ -176,10 +176,10 @@ async fn storage_deposit_fails_user_has_no_balance_in_intents(#[future(awt)] env
     // For intents contract to have a balance in wnear, we make a storage deposit for it
     futures::join!(
         env.wnear
-            .storage_deposit(env.defuse.contract_id(), NearToken::from_near(1))
+            .storage_deposit(env.defuse.contract_id(), NearToken::from_near(1), true)
             .into_future()
             .map(|r| r.unwrap().checked().unwrap()),
-        ft.storage_deposit(user.account_id(), NearToken::from_near(1))
+        ft.storage_deposit(user.account_id(), NearToken::from_near(1), true)
             .into_future()
             .map(|r| r.unwrap().checked().unwrap()),
     );

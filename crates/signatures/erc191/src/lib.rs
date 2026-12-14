@@ -1,7 +1,7 @@
 //! [ERC-191](https://eips.ethereum.org/EIPS/eip-191) Signed Data Standard
 
 use defuse_crypto::{Curve, RecoverableCurve, secp256k1::Secp256k1};
-use defuse_digest::{Digest, sha3::Keccak256};
+use near_digest::{Digest, sha3::Keccak256};
 
 /// [ERC-191](https://eips.ethereum.org/EIPS/eip-191) Signed Data Standard
 pub struct Erc191;
