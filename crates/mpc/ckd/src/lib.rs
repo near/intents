@@ -8,18 +8,16 @@ pub use secrecy;
 
 use blstrs::{G1Affine, G1Projective, G2Affine, Scalar};
 use defuse_mpc_kdf::schema::Schema;
-use defuse_rand_compat::RandCompat;
 use near_account_id::AccountIdRef;
-use pairing::group::{ff::Field, prime::PrimeCurveAffine};
+use pairing::group::{CurveAffine, ff::Field};
 use rand_core::CryptoRng;
 
 pub const SECRET_LEN: usize = G1Affine::compressed_size();
 
 pub type Secret = secrecy::SecretBox<[u8; SECRET_LEN]>;
 
-// TODO: derive(ZeroizeOnDrop) once this PR is released:
-// https://github.com/filecoin-project/blstrs/pull/66
 /// An ephemeral application private key
+#[derive(zeroize::ZeroizeOnDrop)]
 pub struct AppPrivateKey {
     private_key: Scalar,
 }
@@ -27,8 +25,8 @@ pub struct AppPrivateKey {
 impl AppPrivateKey {
     /// Generate ephemeral private key from given cryptographically-secure PRNG
     #[inline]
-    pub fn ephemeral(rng: impl CryptoRng) -> Self {
-        Self::from_scalar(Scalar::random(rng.v0_10()))
+    pub fn ephemeral(mut rng: impl CryptoRng) -> Self {
+        Self::from_scalar(Scalar::random(&mut rng))
     }
 
     #[inline]

@@ -37,7 +37,7 @@ pub struct Bls12381G1Compressed(
 impl Bls12381G1Compressed {
     #[cfg(feature = "schemars-v0_8")]
     fn example() -> Self {
-        use pairing::group::prime::PrimeCurveAffine;
+        use pairing::group::CurveAffine;
         G1Affine::generator().into()
     }
 }
@@ -111,7 +111,7 @@ pub struct Bls12381G2Compressed(
 impl Bls12381G2Compressed {
     #[cfg(feature = "schemars-v0_8")]
     fn example() -> Self {
-        use pairing::group::prime::PrimeCurveAffine;
+        use pairing::group::CurveAffine;
         G2Affine::generator().into()
     }
 }
