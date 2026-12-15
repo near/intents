@@ -41,7 +41,7 @@ tracing = [
 ]
 
 [dev-dependencies]
-defuse-wallet-sdk = { path = ".", features = ["mpc", "near-kit"] }
+defuse-wallet-sdk = { path = ".", features = ["mpc", "near-kit", "tracing"] }
 
 defuse-nep641 = { workspace = true, features = ["resolver", "tracing"] }
 defuse-wallet-ed25519 = { workspace = true, features = ["signer"] }

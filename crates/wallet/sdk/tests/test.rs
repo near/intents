@@ -11,7 +11,7 @@ use futures::{
     stream::{self, FuturesUnordered},
 };
 use near_kit::{
-    CryptoHash, SigningNear,
+    AccountIdRef, CryptoHash, SigningNear,
     protocol::{Action, PublishMode},
     rpc::Finality,
     transaction::Final,
@@ -51,8 +51,8 @@ async fn rotate(
                 .function_call(
                     FunctionCall::name("w_execute_signed")
                         .attach_deposit(NearToken::from_yoctonear(1))
-                        .args_json({
-                            let (msg, proof) = extension
+                        .args_json(
+                            extension
                                 .sign(
                                     NearPromise::new(master.real_account_id()).function_call(
                                         FunctionCall::name("w_execute_extension")
@@ -66,10 +66,8 @@ async fn rotate(
                                     ),
                                 )
                                 .await
-                                .unwrap();
-
-                            json!({ "msg": msg, "proof": proof }) // TODO: bytes
-                        })
+                                .unwrap(),
+                        )
                         .gas(Gas::from_tgas(20)),
                 )]),
         )
@@ -114,28 +112,51 @@ async fn external(
     #[future]
     wallet: Wallet,
 ) {
-    let wallet = wallet.no_relayer();
+    const RECEIVER_ID: &AccountIdRef =
+        AccountIdRef::new_or_panic("0u0000000000000000000000000000000000000000000000000000");
+
+    let wallet = wallet.without_relayer();
     // fund wallet first
     near.transaction(&wallet)
-        .add_action(Action::transfer(NearToken::from_near(1)))
+        .add_action(Action::transfer(NearToken::from_near(2)))
         .wait_until::<Final>()
         .await
         .unwrap()
         .checked()
         .unwrap();
 
-    // near.near().rpc().view_external_call(call, block)
-
-    let sent = wallet.sign_and_send(Request::new()).await.unwrap();
-    let status = near
-        .near()
+    let sent = wallet
+        .sign_and_send(NearPromise::new(RECEIVER_ID).transfer(NearToken::from_near(1)))
+        .await
+        .unwrap();
+    near.near()
         .tx_status(&sent.transaction_hash, sent.sender_id)
         .wait_until::<Final>()
         .await
         .unwrap()
         .checked()
         .unwrap();
-    println!("{status:#?}");
+
+    assert_eq!(
+        near.near()
+            .rpc()
+            .view_account(RECEIVER_ID, Finality::Final)
+            .await
+            .unwrap()
+            .amount,
+        NearToken::from_near(1),
+        "receiver should have received 1 NEAR"
+    );
+    assert!(
+        near.near()
+            .rpc()
+            .view_account(wallet.real_account_id(), Finality::Final)
+            .await
+            .unwrap()
+            .amount
+            < NearToken::from_near(1),
+        "external call should have spent NEARs on gas costs"
+    )
 }
 
 #[rstest]

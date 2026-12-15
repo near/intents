@@ -166,19 +166,29 @@ impl<S> WalletImpl<S>
 where
     S: SignatureSchema,
 {
-    // TODO: docs
+    /// Execute a signed request as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
+    ///
+    /// As opposed to requests relayed via [`w_execute_signed()`](Wallet::w_execute_signed) as a
+    /// part of another transaction, this method requires [`msg.pay_for_gas`](field@RequestMessage::pay_for_gas)
+    /// field to be set and allows the contract itself to authorize paying for gas costs of the
+    /// whole transaction from its own balance.
     pub fn __external_call(&mut self, msg: RequestMessage, proof: &[u8]) {
         self.execute_signed(msg, proof, true)
             .unwrap_or_else(|err| err.panic());
     }
 
-    fn execute_signed(&mut self, msg: RequestMessage, proof: &[u8], external: bool) -> Result<()> {
+    fn execute_signed(
+        &mut self,
+        msg: RequestMessage,
+        proof: &[u8],
+        is_external: bool,
+    ) -> Result<()> {
         if !self.0.is_signature_allowed() {
             return Err(Error::SignatureDisabled);
         }
 
-        // TODO: docs
-        if external && !msg.pay_for_gas {
+        // allow external calls only if signer has authorized paying for gas
+        if is_external && !msg.pay_for_gas {
             return Err(Error::UnauthorizedGasPayment);
         }
 
@@ -452,7 +462,7 @@ impl<S: SignatureSchema> From<State<S::PublicKey>> for WalletImpl<S> {
 ///    /// key and return whether verification passed.
 ///    ///
 ///    /// Used by the `w_execute_signed(msg, proof)` contract method.
-///     fn verify_request_msg(public_key: &Self::PublicKey, msg: &RequestMessage, proof: &str) -> bool {
+///     fn verify_request_msg(public_key: &Self::PublicKey, msg: &RequestMessage, proof: &[u8]) -> bool {
 ///         todo!("verify signature over `msg` against the public key")
 ///     }
 ///
@@ -460,7 +470,7 @@ impl<S: SignatureSchema> From<State<S::PublicKey>> for WalletImpl<S> {
 ///    /// and return whether verification passed.
 ///    ///
 ///    /// Used by the `w_resolve_auth(path, authorization)` contract method.
-///     fn verify_offchain_msg(public_key: &Self::PublicKey, msg: &OffchainMessage, proof: &str) -> bool {
+///     fn verify_offchain_msg(public_key: &Self::PublicKey, msg: &OffchainMessage, proof: &[u8]) -> bool {
 ///         todo!("verify signature over `msg` against the public key")
 ///     }
 /// }
@@ -564,7 +574,7 @@ macro_rules! wallet {
 
         #[$crate::near_sdk::near]
         impl $contract {
-            // TODO: docs
+            /// Execute a signed request as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
             pub fn __external_call(
                 &mut self,
                 #[serializer(borsh)] msg: $crate::RequestMessage,

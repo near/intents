@@ -2,14 +2,16 @@
 
 use std::collections::BTreeSet;
 
-use defuse_wallet::{Request, RequestMessage, Timestamp};
-use near_kit::{AccountId, AccountIdRef, NearToken, json_types::Base64VecU8};
+use defuse_wallet::{Request, Timestamp};
+use near_kit::{AccountId, AccountIdRef, NearToken};
+
+use crate::SignedRequest;
 
 #[near_kit::contract]
 pub trait WalletContract {
     /// See [`w_execute_signed()`](defuse_wallet::contract::Wallet::w_execute_signed) method.
     #[call]
-    fn w_execute_signed(&mut self, msg: &RequestMessage, proof: Base64VecU8);
+    fn w_execute_signed(&mut self, #[args] signed: &SignedRequest);
 
     /// See [`w_execute_extension()`](defuse_wallet::contract::Wallet::w_execute_extension) method.
     #[call(deposit = NearToken::from_yoctonear(1))]

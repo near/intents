@@ -22,7 +22,7 @@ impl SignatureSchema for NoSign {
     fn verify_request_msg(
         _public_key: &Self::PublicKey,
         _msg: &RequestMessage,
-        _proof: &str,
+        _proof: &[u8],
     ) -> bool {
         false
     }
@@ -31,7 +31,7 @@ impl SignatureSchema for NoSign {
     fn verify_offchain_msg(
         _public_key: &Self::PublicKey,
         _msg: &OffchainMessage,
-        _proof: &str,
+        _proof: &[u8],
     ) -> bool {
         false
     }
