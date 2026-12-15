@@ -7,7 +7,7 @@ use near_kit::{
     AccountIdRef, NearToken, SigningNear, protocol::GlobalContractId, rpc::CheckedOutcome,
 };
 
-use crate::{extensions::FnCallTransaction, nep616::DeployDeterministicAccountExt};
+use crate::{extensions::FnCallTransaction, nep655::DeployUniversalAccountExt};
 
 pub use defuse_outlayer_app as contract;
 
@@ -27,13 +27,9 @@ impl OutlayerAppDeployerExt for SigningNear {
         state: OutlayerState<'static>,
     ) -> OutlayerAppContractClient<Self> {
         self.contract::<OutlayerAppContract>(
-            self.deploy_deterministic_account(
-                global_contract_id,
-                state.as_storage(),
-                NearToken::ZERO,
-            )
-            .await
-            .unwrap(),
+            self.deploy_universal_account(global_contract_id, state.as_storage(), NearToken::ZERO)
+                .await
+                .unwrap(),
         )
     }
 }

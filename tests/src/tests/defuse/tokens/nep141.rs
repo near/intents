@@ -156,6 +156,7 @@ async fn deposit_withdraw_intent(#[future(awt)] env: Env) {
             .transfer_call(
                 env.defuse.contract_id(),
                 1000u128,
+                None,
                 DepositMessage {
                     receiver_id: user.account_id().clone(),
                     action: Some(DepositAction::Execute(ExecuteIntents {
@@ -245,6 +246,7 @@ async fn deposit_withdraw_intent_refund(#[future(awt)] env: Env) {
             .transfer_call(
                 env.defuse.contract_id(),
                 1000u128,
+                None,
                 DepositMessage {
                     receiver_id: user.account_id().clone(),
                     action: Some(DepositAction::Execute(ExecuteIntents {

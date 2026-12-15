@@ -12,7 +12,7 @@ pub trait MpcContract {
     fn public_key(&self, domain_id: u64) -> PublicKey;
 
     /// Returns [`SignResponse`]
-    #[call(deposit = NearToken::from_yoctonear(1), gas = Gas::from_tgas(15))]
+    #[call(deposit = NearToken::from_yoctonear(1), gas = Gas::from_tgas(20))]
     fn sign(&mut self, request: SignRequest<'_>);
 }
 

@@ -253,6 +253,7 @@ async fn test_surplus_fee_is_uncapped(#[future(awt)] env: Env) {
         .transfer_call(
             env.verifier.contract_id(),
             MAKER_AMOUNT,
+            None,
             serde_json::to_string(
                 &DepositMessage::new(escrow_id.clone()).with_action(DepositAction::Notify(
                     NotifyOnTransfer::new(
@@ -284,6 +285,7 @@ async fn test_surplus_fee_is_uncapped(#[future(awt)] env: Env) {
         .transfer_call(
             env.verifier.contract_id(),
             TAKER_AMOUNT,
+            None,
             serde_json::to_string(
                 &DepositMessage::new(escrow_id.clone()).with_action(DepositAction::Notify(
                     NotifyOnTransfer::new(

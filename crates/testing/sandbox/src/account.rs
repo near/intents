@@ -1,8 +1,8 @@
 use defuse_core::crypto::ed25519::Ed25519PublicKey;
 use near_kit::{
-    AccountIdRef, Error, NearToken, SigningNear,
+    AccountIdRef, NearToken, SigningNear,
     protocol::Action,
-    rpc::{AccessKeyListView, AccountBalance, AccountView, Finality, RpcError},
+    rpc::{AccessKeyListView, AccountView, Finality, RpcError},
     signer::{InMemorySigner, SecretKey},
     transaction::FunctionCall,
 };
@@ -23,8 +23,6 @@ pub trait AccountExt {
         code: impl Into<Vec<u8>>,
         init_call: impl Into<Option<FunctionCall>>,
     ) -> anyhow::Result<SigningNear>;
-
-    async fn balance(&self, account_id: impl AsRef<AccountIdRef>) -> Result<AccountBalance, Error>;
 
     async fn account(&self, account_id: impl AsRef<AccountIdRef>) -> Result<AccountView, RpcError>;
 
@@ -60,7 +58,8 @@ impl AccountExt for SigningNear {
             .checked()
             .expect("failed to create subaccount");
 
-        self.with_signer(InMemorySigner::new(account_id, secret_key))
+        self.near()
+            .with_signer(InMemorySigner::new(account_id, secret_key))
     }
 
     async fn create_implicit(&self, balance: impl Into<Option<NearToken>>) -> Self {
@@ -82,7 +81,8 @@ impl AccountExt for SigningNear {
                 .expect("implicit account funding failed");
         }
 
-        self.with_signer(InMemorySigner::new(account_id, secret_key))
+        self.near()
+            .with_signer(InMemorySigner::new(account_id, secret_key))
     }
 
     async fn deploy_sub_contract(
@@ -113,11 +113,9 @@ impl AccountExt for SigningNear {
             anyhow::anyhow!("failed to deploy sub contract to '{account_id}': {e:?}")
         })?;
 
-        Ok(self.with_signer(InMemorySigner::new(account_id, secret_key)))
-    }
-
-    async fn balance(&self, account_id: impl AsRef<AccountIdRef>) -> Result<AccountBalance, Error> {
-        self.near().balance(account_id.as_ref()).await
+        Ok(self
+            .near()
+            .with_signer(InMemorySigner::new(account_id, secret_key)))
     }
 
     async fn account(&self, account_id: impl AsRef<AccountIdRef>) -> Result<AccountView, RpcError> {

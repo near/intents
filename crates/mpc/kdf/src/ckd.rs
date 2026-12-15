@@ -1,6 +1,6 @@
-use defuse_digest::{Digest as _, sha3::Sha3_256};
 use defuse_kdf::schema::digest::Digest;
 use near_account_id::AccountIdRef;
+use near_digest::{Digest as _, sha3::Sha3_256};
 
 use crate::derive_from_path;
 

@@ -1,4 +1,4 @@
-use defuse_digest::{Digest, sha2::Sha256};
+use near_digest::{Digest, sha2::Sha256};
 
 use crate::Algorithm;
 
@@ -21,8 +21,8 @@ mod tests {
         Signer,
         p256::{P256CompressedPublicKey, P256Signature, p256::ecdsa::SigningKey},
     };
-    use defuse_digest::common::Generate;
     use hex_literal::hex;
+    use near_digest::digest::common::Generate;
     use rand::rng;
     use rstest::rstest;
 

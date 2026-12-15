@@ -1,5 +1,5 @@
 use anyhow::Result;
-use defuse_digest::{Digest, sha2::Sha256};
+use near_digest::{Digest, sha2::Sha256};
 use near_kit::{
     AccountIdRef, NearToken, SigningNear,
     protocol::{Action, GlobalContractId, PublishMode},

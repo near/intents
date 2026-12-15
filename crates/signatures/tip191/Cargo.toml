@@ -9,7 +9,7 @@ repository.workspace = true
 
 [dependencies]
 defuse-crypto = { workspace = true, features = ["secp256k1"] }
-defuse-digest = { workspace = true, features = ["sha3"] }
+near-digest = { workspace = true, features = ["sha3"] }
 
 [dev-dependencies]
 hex-literal.workspace = true

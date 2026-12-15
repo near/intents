@@ -1,5 +1,6 @@
 use itertools::Itertools;
 use near_account_id::AccountId;
+use near_kit::rpc::RpcError;
 
 use crate::resolver::{AccessKeyError, contract::ContractError};
 
@@ -36,7 +37,7 @@ pub enum ResolveErrorKind {
     MaxDepthExceeded(usize),
 
     #[error("RPC: {0}")]
-    Rpc(#[from] near_kit::rpc::RpcError),
+    Rpc(#[from] Box<RpcError>),
 
     #[error("too many sub-authorizations, maximum is set to: {0}")]
     TooManySubAuthorizations(usize),
@@ -52,5 +53,12 @@ impl ResolveErrorKind {
             rev_path,
             kind: self,
         }
+    }
+}
+
+impl From<RpcError> for ResolveErrorKind {
+    #[inline]
+    fn from(err: RpcError) -> Self {
+        Self::Rpc(err.into())
     }
 }

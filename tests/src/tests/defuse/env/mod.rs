@@ -75,6 +75,7 @@ impl Env {
             .transfer_call(
                 self.defuse.contract_id(),
                 amount,
+                None,
                 serde_json::to_string(&msg).unwrap(),
             )
             .gas(Gas::from_tgas(300))
@@ -173,7 +174,7 @@ impl Env {
                     .flat_map(|token| {
                         let ft = self.contract::<FungibleToken>(token);
                         all_accounts.iter().map(move |account_id| {
-                            ft.storage_deposit(account_id, TOKEN_STORAGE_DEPOSIT)
+                            ft.storage_deposit(account_id, TOKEN_STORAGE_DEPOSIT, true)
                                 .into_future()
                                 .map(move |r| {
                                     r.map(|o| o.checked().unwrap()).context(format!(

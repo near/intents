@@ -7,6 +7,9 @@ edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 
+[lib]
+doc = false
+
 [features]
 poa = []
 defuse = []

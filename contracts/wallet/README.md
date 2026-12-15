@@ -19,7 +19,7 @@ A generic minimalistic wallet smart-contract that enables for true *sharded* and
   can be implemented by *anyone* in the future.
 * **Non-sequential** timeout-based [nonces](#nonces) enable *concurrent* request
   and avoid head-of-line blocking.
-* `AccountIds` are [deterministically derived](https://github.com/near/NEPs/blob/master/neps/nep-0616.md#deterministic-accountids)
+* `AccountIds` are [deterministically derived](https://github.com/near/NEPs/blob/master/neps/nep-0655.md#derivation)
   from wallet initialization state (i.e. public key), so wallet address is known
   even *prior* to the first on-chain interaction. This enables truly **sharded**
   and **composable** on-chain interactions with **no factory** needed.
@@ -153,7 +153,7 @@ Supported actions within promises are:
 | -------- | ------------- |
 | `FunctionCall` | Call a contract method |
 | `Transfer` | Send NEAR tokens |
-| `StateInit` | Deploy a new contract at a [deterministic AccountId](https://github.com/near/NEPs/blob/master/neps/nep-0616.md) |
+| `UniversalStateInit` | Initialize a [UniversalAccountId](https://github.com/near/NEPs/blob/master/neps/nep-0655.md#stateinit) |
 
 For security reasons, self-calls are **not** supported.
 
