@@ -150,7 +150,7 @@ impl WalletBuilder {
 /// // 3. Derive account ID
 /// println!("wallet: {}", wallet.account_id());
 /// ```
-#[derive(Clone)] // TODO: Debug?
+#[derive(Clone)] // TODO: #[derive(Debug)]
 pub struct Wallet {
     /// Real account ID
     account_id: AccountId,
@@ -161,19 +161,19 @@ pub struct Wallet {
 
     /// Current configured chain ID
     chain_id: ChainId,
-    /// Whether to explicitly allow real account ID to pay for gas costs of executing signed
+    /// Whether to explicitly allow/forbid real account ID to pay for gas costs of executing signed
     /// on-chain requests.
     pay_for_gas: Option<bool>,
     /// Fixed _maximum_ timeout for [`RequestMessage`]s.
     timeout: Duration,
     /// Semi-sequential nonces
-    // TODO: expose an option to use sequential nonces?
+    // TODO: expose an option to use incremental nonces or even to re-sign with a specific nonce,
+    // e.g. to cancel currently failing request before its deadline?
     nonces: Arc<ConcurrentNonces>,
 
     /// Signer
     signer: Arc<dyn DynWalletSigner>,
 
-    // TODO: RPC only?
     /// Near client
     #[cfg(feature = "near-kit")]
     client: Option<near_kit::Near>,
@@ -271,7 +271,6 @@ impl Wallet {
         self
     }
 
-    // TODO: replace client?
     /// Set a custom [`chain_id`](RequestMessage::chain_id) for [signing](Self::sign)
     /// requests instead of a [default](MAINNET) one.
     ///
@@ -280,15 +279,14 @@ impl Wallet {
     /// the same account ID on different chains by setting
     /// [`chain_id`](field@RequestMessage::chain_id) field in signed requests.
     ///
-    /// This method also resets previously set [MPC contract ID](Self::with_mpc_contract_id)
-    /// unless the chain ID didn't change.
-    /// TODO: resets nonces
+    /// Chaning the chain ID resets the wallet's local nonce generator, since wallet contracts
+    /// on different chains track nonces independently. It also resets previously set
+    /// [MPC contract ID](Self::with_mpc_contract_id) to its default for the new chain, if known.
     #[must_use]
     #[inline]
     pub fn with_chain_id(mut self, chain_id: impl Into<ChainId>) -> Self {
         let old_chain_id = mem::replace(&mut self.chain_id, chain_id.into());
         if self.chain_id != old_chain_id {
-            // same wallet instances on different chains keep track of their own nonces
             self.nonces = Arc::new(ConcurrentNonces::new());
 
             #[cfg(feature = "mpc")]
@@ -610,8 +608,6 @@ impl Wallet {
             .into()
     }
 
-    // TODO: send tx with a specific nonce
-
     /// Reseed the nonces. Use it in case of a collision.
     #[inline]
     pub fn reseed_nonces(&self) {
@@ -662,7 +658,6 @@ const _: () = {
         /// Configure Near client for this wallet.
         ///
         /// This also [resets chain ID](Self::with_chain_id) with client's one.
-        // TODO: no reset chain_id? rename to with_rpc()?
         #[must_use]
         #[inline]
         pub fn with_client(mut self, client: impl AsRef<Near>) -> Self {
@@ -711,11 +706,12 @@ const _: () = {
         #[inline]
         fn client(&self) -> near_kit::Near {
             self.try_client()
-                .expect("client was not configured, use `with_client()` to set one")
+                .expect("client is not configured, use `with_client()` to set one")
         }
 
         /// Check if [real account ID](Self::real_account_id) is initialized on-chain.
         async fn check_initialized(&self) -> Result<bool> {
+            // TODO: check all accounts, including existence of extension chain...?
             let initialized = match self
                 .client()
                 .rpc()
@@ -814,9 +810,16 @@ const _: () = {
         ///
         /// # Panics
         ///
-        /// This method panics if both [client](Self::with_client) and [relayer](Self::with_relayer)
-        /// are not configured for this wallet. So, at least one of them should be set.
+        /// This method panics if no [relayer](Self::with_relayer) is configured and either:
+        ///
+        /// * No [client](Self::with_client) is configured
+        /// * [Gas payment](Self::pay_for_gas) is explicitly disabled
         pub async fn sign_and_send(&self, request: impl Into<Request>) -> Result<SendTxResponse> {
+            assert!(
+                self.relayer.is_some() || self.pays_for_gas(),
+                "a relayer is required when gas payment is disabled",
+            );
+
             let signed = self.sign(request).await?;
 
             if let Some(relayer) = &self.relayer {
@@ -827,7 +830,6 @@ const _: () = {
 
                 relayer.relay_wallet_msg(req).await.context("relayer")
             } else {
-                // TODO: check if pays_for_gas = true
                 let mut call = ExternalCall::new(
                     &signed.msg.signer_id, // real account ID
                     borsh::to_vec(&signed).expect("borsh serialization failed"),

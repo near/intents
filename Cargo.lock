@@ -1919,9 +1919,6 @@ dependencies = [
  "near-sdk",
  "rand 0.10.3",
  "rstest",
- "schemars 0.8.22",
- "serde",
- "serde_json",
  "tokio",
 ]
 

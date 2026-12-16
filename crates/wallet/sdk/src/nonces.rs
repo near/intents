@@ -44,6 +44,7 @@ impl ConcurrentNonces {
         (bucket << SLOT_BITS) | slot
     }
 
+    #[inline]
     pub fn reseed(&self) {
         // install the new seed and reset the ticket in one atomic store
         self.0.store(rand::random::<u32>().into(), Relaxed);
