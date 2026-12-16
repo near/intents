@@ -219,7 +219,7 @@ impl Wallet {
             account_id: account_id.into(),
             state_init: None,               // state_init is unknown
             as_extension_chain: Vec::new(), // no extension chain is configured, by default
-            pay_for_gas: None,              // pay for gas only when using a relayer, by default
+            pay_for_gas: None,              // pay for gas only when not using a relayer, by default
             chain_id: MAINNET.to_string(),  // use mainnet, by default
             timeout: DEFAULT_TIMEOUT,
             nonces: Arc::new(ConcurrentNonces::new()),
@@ -448,8 +448,8 @@ impl Wallet {
         &self.chain_id
     }
 
-    /// Returns whether this wallet allows paying for gas costs from his own balance. See
-    /// [`.pay_for_gas()`](Self::pay_for_gas) for details.
+    /// Returns whether it's currently allowed for [real account ID](Self::real_account_id) to pay
+    /// for gas costs from his own balance. See [`.pay_for_gas()`](Self::pay_for_gas) for details.
     #[must_use]
     #[inline]
     pub const fn pays_for_gas(&self) -> bool {
