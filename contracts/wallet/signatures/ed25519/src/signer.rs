@@ -25,10 +25,10 @@ use crate::WalletEd25519;
 /// let signer = WalletEd25519Signer(ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng)));
 /// let wallet = Wallet::new(GLOBAL_CONTRACT_ID, signer.clone());
 ///
-/// let (msg, proof) = wallet.sign(Request::new()).await?;
+/// let signed = wallet.sign(Request::new()).await?;
 ///
 /// assert!(
-///     WalletEd25519::verify_request_msg(&signer.public_key(), &msg, &proof),
+///     WalletEd25519::verify_request_msg(&signer.public_key(), &signed.msg, &signed.proof),
 ///     "signer produced invalid signature",
 /// );
 /// # Ok::<_, Box<dyn core::error::Error>>(()) }).unwrap();

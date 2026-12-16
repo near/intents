@@ -15,8 +15,6 @@ pub mod global_deployer;
 pub mod outlayer_app;
 #[cfg(feature = "poa")]
 pub mod poa;
-#[cfg(feature = "wallet")]
-pub mod wallet;
 
 use anyhow::Result;
 use near_kit::{AccountId, SigningNear, rpc::CheckedOutcome, transaction::FunctionCall};

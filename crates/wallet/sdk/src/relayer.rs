@@ -21,11 +21,11 @@ use crate::{BLOCKCHAIN_LAG, SignedRequest, client::WalletContract};
 
 /// Request for [relaying](WalletRelayer) messages
 /// to [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed)
-/// method on [`msg.signer_id`](field@RequestMessage::signer_id) contract.
+/// method on [`msg.signer_id`](field@crate::RequestMessage::signer_id) contract.
 #[cfg_attr(feature = "schemars-v0_8", derive(::schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WalletRelayRequest {
-    /// Signed request: [`RequestMessage`] along with a proof.
+    /// Signed request: [`RequestMessage`](crate::RequestMessage) along with a proof.
     pub signed: SignedRequest,
 
     /// Optionally initialize the contract before calling

@@ -48,8 +48,9 @@ pub struct RequestMessage {
     /// [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md)
     /// via [`__external_call()`](crate::contract::WalletImpl::__external_call) method,
     /// in which case the wallet's account will incur gas costs for the whole transaction.
-    /// 
+    ///
     /// Note that the exact NEAR
+    /// TODO
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "::core::ops::Not::not")

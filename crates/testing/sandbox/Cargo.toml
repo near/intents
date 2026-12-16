@@ -30,7 +30,6 @@ defuse-outlayer-app = { workspace = true, features = ["near-kit", "borsh", "near
 defuse-poa-factory = { workspace = true, optional = true, features = ["contract"] }
 defuse-serde-utils = { workspace = true, optional = true, features = ["base64"] }
 defuse-test-utils = { workspace = true, optional = true }
-defuse-wallet-sdk = { workspace = true, optional = true, features = ["near-kit"] }
 
 [package.metadata.cargo-machete]
 ignored = ["near-sdk"] # needed only for unit-tesing
@@ -42,4 +41,3 @@ escrow = ["dep:defuse-escrow-swap"]
 imt = ["defuse", "defuse-test-utils?/imt", "defuse/imt"]
 outlayer = ["dep:defuse-outlayer-app"]
 poa = ["dep:defuse-poa-factory"]
-wallet = ["dep:defuse-wallet-sdk"]

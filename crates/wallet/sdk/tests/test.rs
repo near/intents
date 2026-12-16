@@ -156,7 +156,7 @@ async fn external(
             .amount
             < NearToken::from_near(1),
         "external call should have spent NEARs on gas costs"
-    )
+    );
 }
 
 #[rstest]

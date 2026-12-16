@@ -91,7 +91,7 @@ pub trait WalletWebauthnAlgorithm: Algorithm {
     type Signature: BorshDeserialize;
 }
 
-/// JSON proof used by [`WalletWebauthn`]
+/// Borsh-encoded proof used by [`WalletWebauthn`]
 #[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]
 #[cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
