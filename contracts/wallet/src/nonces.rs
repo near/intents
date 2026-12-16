@@ -136,7 +136,6 @@ impl Nonces {
     #[cfg(feature = "std")]
     pub fn check_cleanup(&mut self) {
         let now = Timestamp::now();
-        // TODO: maybe saturate?
         let last_valid_nonce_at = now - self.timeout;
 
         // check if it's time to rotate
