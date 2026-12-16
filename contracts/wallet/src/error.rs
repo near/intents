@@ -50,8 +50,7 @@ pub enum ContractError {
     #[error("this signature mode is already set")]
     ThisSignatureModeAlreadySet,
 
-    // TODO: better error message
-    #[error("this request can't be used as External Contract Call, only through a relayer")]
+    #[error("this request does not authorize gas payment, use a relayer instead")]
     UnauthorizedGasPayment,
 
     #[error("unsupported promise action")]
