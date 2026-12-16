@@ -1,6 +1,8 @@
+use std::{env, io};
+
 use defuse_wallet_ed25519::{WalletEd25519, crypto::ed25519::ed25519_dalek};
 use defuse_wallet_sdk::{
-    AccountId, AccountIdRef, Wallet,
+    Wallet,
     mpc::kdf::{
         DeriveExt,
         crypto::{
@@ -10,28 +12,23 @@ use defuse_wallet_sdk::{
     },
 };
 use hex_literal::hex;
-use near_kit::{Near, signer::InMemorySigner};
+use near_kit::Near;
 use rand::{rand_core::UnwrapErr, rngs::SysRng};
 
-const WALLET_GLOBAL_CONTRACT_ID: &AccountIdRef =
-    AccountIdRef::new_or_panic("0sb0d7ef4f935c6ef78e08ad03569767aaec4223a3");
+const WALLET_GLOBAL_CONTRACT_ID: [u8; 32] =
+    hex!("41a7bbc6a4e5adb793a67b636c1a67479d8159db2373dcc5b773a819846b4422");
 
 const PATH: &str = "derivation path";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let near = Near::mainnet().build().with_signer(InMemorySigner::new(
-        std::env::var("NEAR_ACCOUNT_ID")?.parse::<AccountId>()?,
-        std::env::var("NEAR_PRIVATE_KEY")?.parse()?,
-    ));
-
-    // 0. Generate a keypair and Build a wallet
-    let signer = ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng));
-    let wallet = Wallet::new::<WalletEd25519>(WALLET_GLOBAL_CONTRACT_ID.to_owned(), signer)
-        .with_client(&near)
-        .with_relayer(near);
-
+    // 0. Build a wallet
+    let wallet = Wallet::new::<WalletEd25519>(WALLET_GLOBAL_CONTRACT_ID, get_signer())
+        .with_client(Near::mainnet().build())
+        .pay_for_gas(true); // allow paying for gas
     println!("wallet account ID: {}", wallet.account_id());
+    println!("fund this account with 0.1 NEAR and press ENTER");
+    wait_for_enter();
 
     // 1. Prepare MPC signer
     let mpc_signer = wallet.mpc_signer::<Secp256k1>(0).await?;
@@ -62,4 +59,30 @@ async fn main() -> anyhow::Result<()> {
         Some(derived_pk)
     );
     Ok(())
+}
+
+fn get_signer() -> ed25519_dalek::SigningKey {
+    env::var("NEAR_PRIVATE_KEY").map_or_else(
+        |_| {
+            let signer = ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng));
+            println!(
+                "private key: ed25519:{}",
+                bs58::encode(signer.as_bytes()).into_string()
+            );
+            signer
+        },
+        |sk| {
+            ed25519_dalek::SigningKey::from_bytes(
+                &sk.strip_prefix("ed25519:")
+                    .and_then(|sk| bs58::decode(sk).into_vec().ok())
+                    .and_then(|sk| sk.try_into().ok())
+                    .expect("NEAR_PRIVATE_KEY should be in form `ed25519:<base58>`"),
+            )
+        },
+    )
+}
+
+fn wait_for_enter() {
+    let mut buf = String::new();
+    io::stdin().read_line(&mut buf).unwrap();
 }

@@ -7,7 +7,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use defuse_wallet::{RawStateInit, RequestMessage};
+use defuse_wallet::RawStateInit;
 use impl_tools::autoimpl;
 use near_kit::{
     Error, Gas, NearToken, SigningNear,
@@ -17,14 +17,17 @@ use near_kit::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{BLOCKCHAIN_LAG, Proof, client::WalletContract};
+use crate::{BLOCKCHAIN_LAG, SignedRequest, Timestamp, client::WalletContract};
 
 /// Request for [relaying](WalletRelayer) messages
 /// to [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed)
-/// method on [`msg.signer_id`](field@RequestMessage::signer_id) contract.
+/// method on [`msg.signer_id`](field@crate::RequestMessage::signer_id) contract.
 #[cfg_attr(feature = "schemars-v0_8", derive(::schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WalletRelayRequest {
+    /// Signed request: [`RequestMessage`](crate::RequestMessage) along with a proof.
+    pub signed: SignedRequest,
+
     /// Optionally initialize the contract before calling
     /// [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed).
     ///
@@ -32,23 +35,15 @@ pub struct WalletRelayRequest {
     /// already initialized, this is no-op.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state_init: Option<RawStateInit>,
-
-    /// Signed message
-    pub msg: RequestMessage,
-
-    /// Proof (i.e. signature)
-    pub proof: Proof,
-    // TODO: gas hint?
 }
 
 impl WalletRelayRequest {
     #[must_use]
     #[inline]
-    pub fn new(msg: RequestMessage, proof: impl Into<String>) -> Self {
+    pub const fn new(signed: SignedRequest) -> Self {
         Self {
+            signed,
             state_init: None,
-            msg,
-            proof: proof.into(),
         }
     }
 
@@ -82,8 +77,8 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
 
     #[cfg_attr(feature = "tracing", tracing::instrument(skip_all, fields(
         relayer.account_id = %self.account_id(),
-        msg.signer_id = %request.msg.signer_id,
-        msg.hash = %near_kit::CryptoHash::from_bytes(request.msg.hash()),
+        msg.signer_id = %request.signed.msg.signer_id,
+        msg.hash = %near_kit::CryptoHash::from_bytes(request.signed.msg.hash()),
     )))]
     async fn relay_wallet_msg(
         &self,
@@ -91,18 +86,27 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
     ) -> Result<SendTxResponse, Self::Error> {
         const MAX_GAS: Gas = Gas::from_pgas(1);
 
-        if request.msg.chain_id != self.near().chain_id() {
+        if request.signed.msg.chain_id != self.near().chain_id() {
             return Err(Error::Validation("invalid chain_id".to_string()));
         }
+        if Timestamp::now()
+            < request
+                .signed
+                .msg
+                .created_at
+                .saturating_sub_unsigned(BLOCKCHAIN_LAG)
+        {
+            return Err(Error::Validation("from the future".to_string()));
+        }
 
-        if request.msg.request.estimate_gas() > MAX_GAS {
+        if request.signed.msg.request.estimate_gas() > MAX_GAS {
             return Err(Error::Validation("gas limit exceeded".to_string()));
         }
 
-        let mut tx = self.transaction(&request.msg.signer_id);
+        let mut tx = self.transaction(&request.signed.msg.signer_id);
 
         if let Some(state_init) = request.state_init {
-            if state_init.derive_account_id_unchecked() != request.msg.signer_id {
+            if state_init.derive_account_id_unchecked() != request.signed.msg.signer_id {
                 return Err(Error::Validation("invalid state_init".to_string()));
             }
 
@@ -113,31 +117,25 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
             ));
         }
 
-        tx = tx.add_action(
-            WalletContract::w_execute_signed(&request.msg, &request.proof).gas(MAX_GAS),
-        );
+        tx = tx.add_action(WalletContract::w_execute_signed(&request.signed).gas(MAX_GAS));
 
         tokio::time::timeout(
             request
+                .signed
                 .msg
-                .duration_left()
-                .ok_or_else(|| Error::InvalidTx(InvalidTxError::Expired.into()))?
+                .deadline()
                 // add more buffer for short-living requests
-                .saturating_add(BLOCKCHAIN_LAG),
+                .saturating_add_unsigned(BLOCKCHAIN_LAG)
+                .duration_since(Timestamp::now())
+                .map_err(|_elapsed| Error::InvalidTx(InvalidTxError::Expired.into()))?,
             tx.wait_until::<Included>(),
         )
         .await
-        .map_err(|_| {
-            Error::Rpc(
-                RpcError::Timeout {
-                    message: "request timeout exceeded while waiting for RPC response".to_string(),
-                    transaction_hash: None,
-                    cause: None,
-                }
-                .into(),
-            )
-        })
-        .flatten()
+        .map_err(|_| RpcError::Timeout {
+            message: "request timeout exceeded while waiting for RPC response".to_string(),
+            transaction_hash: None,
+            cause: None,
+        })?
     }
 }
 

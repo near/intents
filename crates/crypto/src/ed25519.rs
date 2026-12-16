@@ -1,5 +1,7 @@
 //! Ed25519 Digital Signature Algorithm
 
+use core::array::TryFromSliceError;
+
 pub use ed25519_dalek;
 use ed25519_dalek::{Signature, VerifyingKey};
 
@@ -97,7 +99,7 @@ const _: () = {
     derive_more::Into,
 )]
 #[as_ref([u8], [u8; 32])]
-#[into(owned, ref)]
+#[into(owned, owned(Vec<u8>), ref)]
 #[repr(transparent)]
 pub struct Ed25519PublicKey(
     // schemars@0.8 ignores `with` at struct level for newtypes; must be on the field
@@ -110,6 +112,24 @@ impl Ed25519PublicKey {
         Self(hex_literal::hex!(
             "8565df94b8caab08f28cdd2ee014b800915741d4694fa840e50cca02ae5c6466"
         ))
+    }
+}
+
+impl TryFrom<Vec<u8>> for Ed25519PublicKey {
+    type Error = Vec<u8>;
+
+    #[inline]
+    fn try_from(value: Vec<u8>) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
+    }
+}
+
+impl TryFrom<&[u8]> for Ed25519PublicKey {
+    type Error = TryFromSliceError;
+
+    #[inline]
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
     }
 }
 
@@ -174,7 +194,7 @@ impl TryFrom<&Ed25519PublicKey> for VerifyingKey {
     derive_more::Into,
 )]
 #[as_ref([u8], [u8; 64])]
-#[into(owned, ref)]
+#[into(owned, owned(Vec<u8>), ref)]
 #[repr(transparent)]
 pub struct Ed25519Signature(
     // schemars@0.8 ignores `with` at struct level for newtypes; must be on the field
@@ -187,6 +207,24 @@ impl Ed25519Signature {
         Self(hex_literal::hex!(
             "e4822e15e5988bf08c80b72f2d1292b7229029f342d42bb9dfe4e230c66c10a6c4a86a47ddc58b1446baedf2f1312294d59638c812082a0124e513d4eb16c40e"
         ))
+    }
+}
+
+impl TryFrom<Vec<u8>> for Ed25519Signature {
+    type Error = Vec<u8>;
+
+    #[inline]
+    fn try_from(value: Vec<u8>) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
+    }
+}
+
+impl TryFrom<&[u8]> for Ed25519Signature {
+    type Error = TryFromSliceError;
+
+    #[inline]
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
     }
 }
 

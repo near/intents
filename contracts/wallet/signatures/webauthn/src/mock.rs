@@ -1,9 +1,9 @@
+use borsh::BorshSerialize;
 use defuse_crypto::{Curve, Signer};
 use defuse_wallet::{RequestMessage, offchain::OffchainMessage};
 use defuse_wallet_sdk::{Proof, WalletSigner};
 use defuse_webauthn::{UserVerification, mock::MockWebauthnSigner};
 use impl_tools::autoimpl;
-use serde::Serialize;
 
 use crate::{WalletWebauthn, WalletWebauthnAlgorithm, WalletWebauthnProof};
 
@@ -33,11 +33,11 @@ where
 
     async fn sign_hash(&self, hash: &[u8; 32]) -> Result<Proof, S::Error>
     where
-        A::Signature: Serialize + From<<A::Curve as Curve>::Signature>,
+        A::Signature: BorshSerialize + From<<A::Curve as Curve>::Signature>,
     {
         let (assertion, signature) = self.0.sign(hash).await?;
 
-        Ok(serde_json::to_string(&WalletWebauthnProof::<A::Signature> {
+        Ok(borsh::to_vec(&WalletWebauthnProof::<A::Signature> {
             signature: signature.into(),
             assertion,
         })
@@ -50,7 +50,7 @@ where
     A: WalletWebauthnAlgorithm,
     UV: UserVerification,
     A::PublicKey: From<<A::Curve as Curve>::PublicKey>,
-    A::Signature: Serialize + From<<A::Curve as Curve>::Signature>,
+    A::Signature: BorshSerialize + From<<A::Curve as Curve>::Signature>,
     <A::Curve as Curve>::Signature: TryFrom<A::Signature>,
     for<'a> <A::Curve as Curve>::PublicKey: TryFrom<&'a A::PublicKey>,
     S: Signer<A::Curve>,

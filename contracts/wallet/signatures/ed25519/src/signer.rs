@@ -25,10 +25,10 @@ use crate::WalletEd25519;
 /// let signer = WalletEd25519Signer(ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng)));
 /// let wallet = Wallet::new(GLOBAL_CONTRACT_ID, signer.clone());
 ///
-/// let (msg, proof) = wallet.sign(Request::new()).await?;
+/// let signed = wallet.sign(Request::new()).await?;
 ///
 /// assert!(
-///     WalletEd25519::verify_request_msg(&signer.public_key(), &msg, &proof),
+///     WalletEd25519::verify_request_msg(&signer.public_key(), &signed.msg, &signed.proof),
 ///     "signer produced invalid signature",
 /// );
 /// # Ok::<_, Box<dyn core::error::Error>>(()) }).unwrap();
@@ -41,9 +41,11 @@ where
     S: Signer<Ed25519>,
 {
     async fn sign_hash(&self, hash: &[u8; 32]) -> Result<Proof, S::Error> {
-        let sig = self.0.sign(hash).await?;
-
-        Ok(Ed25519Signature::from(sig).to_string())
+        self.0
+            .sign(hash)
+            .await
+            .map(Ed25519Signature::from)
+            .map(Into::into)
     }
 }
 
@@ -79,14 +81,14 @@ impl WalletSigner<WalletEd25519> for ed25519_dalek::SigningKey {
     }
 
     async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
-        WalletEd25519Signer(self).sign_hash(&msg.hash()).await
+        WalletEd25519Signer(self).sign_request_msg(msg).await
     }
 
     async fn sign_offchain_msg(
         &self,
         msg: &defuse_wallet::offchain::OffchainMessage,
     ) -> Result<Proof, Self::Error> {
-        WalletEd25519Signer(self).sign_hash(&msg.hash()).await
+        WalletEd25519Signer(self).sign_offchain_msg(msg).await
     }
 }
 

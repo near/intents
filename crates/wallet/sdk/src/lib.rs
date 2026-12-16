@@ -2,28 +2,28 @@
 
 #[cfg(feature = "near-kit")]
 pub mod client;
-#[cfg(feature = "mpc")]
-pub use defuse_mpc_signer as mpc;
-use defuse_wallet::offchain::OffchainMessage;
-use serde_json::json;
 mod nonces;
 #[cfg(feature = "near-kit")]
 pub mod relayer;
 mod signer;
 
-pub use self::signer::*;
-
-pub use defuse_wallet::*;
-
 use std::{collections::BTreeSet, error::Error as StdError, iter, mem, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result};
-use borsh::BorshSerialize;
-use impl_tools::autoimpl;
+use borsh::{BorshDeserialize, BorshSerialize};
+#[cfg(feature = "mpc")]
+pub use defuse_mpc_signer as mpc;
+use defuse_wallet::offchain::OffchainMessage;
+pub use defuse_wallet::*;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use serde_with::serde_as;
 #[cfg(feature = "tracing")]
 use tracing::{Span, instrument, record_all};
 
 use crate::{actions::FunctionCall, nonces::ConcurrentNonces};
+
+pub use self::signer::*;
 
 /// `mainnet` chain id
 pub const MAINNET: &str = "mainnet";
@@ -123,6 +123,7 @@ impl WalletBuilder {
 
         let mut w = Wallet::from_account(state_init.derive_account_id_unchecked(), signer)
             .with_timeout(self.timeout);
+        // provide a known state_init
         w.state_init = Some(Arc::new(state_init));
         w
     }
@@ -149,7 +150,7 @@ impl WalletBuilder {
 /// // 3. Derive account ID
 /// println!("wallet: {}", wallet.account_id());
 /// ```
-#[autoimpl(Clone)]
+#[derive(Clone)] // TODO: #[derive(Debug)]
 pub struct Wallet {
     /// Real account ID
     account_id: AccountId,
@@ -160,9 +161,13 @@ pub struct Wallet {
 
     /// Current configured chain ID
     chain_id: ChainId,
+    /// Whether to allow real account ID to pay for gas costs of executing signed on-chain requests
+    pays_for_gas: bool,
     /// Fixed _maximum_ timeout for [`RequestMessage`]s.
     timeout: Duration,
     /// Semi-sequential nonces
+    // TODO: expose an option to use incremental nonces or even to re-sign with a specific nonce,
+    // e.g. to cancel currently failing request before its deadline?
     nonces: Arc<ConcurrentNonces>,
 
     /// Signer
@@ -211,11 +216,12 @@ impl Wallet {
     {
         Self {
             account_id: account_id.into(),
-            state_init: None,
-            as_extension_chain: Vec::new(),
+            state_init: None,               // state_init is unknown
+            as_extension_chain: Vec::new(), // no extension chain is configured, by default
+            pays_for_gas: false,            // disable gas payments, by default
+            chain_id: MAINNET.to_string(),  // use mainnet, by default
             timeout: DEFAULT_TIMEOUT,
             nonces: Arc::new(ConcurrentNonces::new()),
-            chain_id: MAINNET.to_string(),
             signer: Arc::new(SchemaWalletSigner::new(signer)),
             #[cfg(feature = "near-kit")]
             client: None,
@@ -224,6 +230,28 @@ impl Wallet {
             #[cfg(feature = "mpc")]
             mpc_contract_id: Some(mpc::MAINNET_MPC_CONTRACT_ID.to_owned()),
         }
+    }
+
+    /// Set whether to allow [real account ID](Self::real_account_id) to pay for gas costs of
+    /// [signed on-chain requests](Self::sign) from his own balance.
+    ///
+    /// By default, gas payment is **disabled**, meaning that wallet will never pay for gas costs:
+    /// signed requests can only be [relayed](Self::with_relayer) to the wallet contract and
+    /// **cannot** be submitted as [External Contract Calls](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
+    ///
+    /// Setting it to `true` means that, even if a relayer is used, [signed requests](Self::sign)
+    /// can still be **also** executed as external calls. This allows to chose the delivery option
+    /// _after_ signing the request, but keep in mind that it allows a malicious relayer to pay for
+    /// gas costs from the NEAR balance of [real account ID](Self::real_account_id) instead of
+    /// relaying a request properly. Moreover, even if a relayer can be trusted, any other observer
+    /// of on-chain activity can still front-run the relayer's receipt and submit a request with the
+    /// same signature as an external call, which incurs gas costs for the whole transaction on the
+    /// wallet.
+    #[must_use]
+    #[inline]
+    pub const fn pay_for_gas(mut self, allow: bool) -> Self {
+        self.pays_for_gas = allow;
+        self
     }
 
     /// Set a custom `timeout`, i.e. _maximum_ validity for each nonce in signed on-chain requests.
@@ -246,14 +274,14 @@ impl Wallet {
     /// the same account ID on different chains by setting
     /// [`chain_id`](field@RequestMessage::chain_id) field in signed requests.
     ///
-    /// This resets previously set [MPC contract ID](Self::with_mpc_contract_id)
-    /// unless the chain ID didn't change.
+    /// Chaning the chain ID resets the wallet's local nonce generator, since wallet contracts
+    /// on different chains track nonces independently. It also resets previously set
+    /// [MPC contract ID](Self::with_mpc_contract_id) to its default for the new chain, if known.
     #[must_use]
     #[inline]
     pub fn with_chain_id(mut self, chain_id: impl Into<ChainId>) -> Self {
         let old_chain_id = mem::replace(&mut self.chain_id, chain_id.into());
         if self.chain_id != old_chain_id {
-            // same wallet instances on different chains keep track of their own nonces
             self.nonces = Arc::new(ConcurrentNonces::new());
 
             #[cfg(feature = "mpc")]
@@ -351,6 +379,7 @@ impl Wallet {
     /// # );
     /// let as_master = wallet.as_extension_of(MASTER_WALLET_ID);
     /// assert_eq!(as_master.account_id(), MASTER_WALLET_ID);
+    /// assert_ne!(as_master.account_id(), as_master.real_account_id());
     ///
     /// let as_self = as_master.as_self();
     /// assert_eq!(as_self.account_id(), as_self.real_account_id());
@@ -378,7 +407,7 @@ impl Wallet {
 
     /// Returns _real_ account ID of this wallet instance.
     ///
-    /// **NOTE**: the account might **not** exist yet on-chain and needs to be
+    /// **NOTE**: the account might **not** exist yet on-chain and needs to be
     /// [initialized](Self::initialize) first.
     #[inline]
     pub const fn real_account_id(&self) -> &AccountId {
@@ -414,6 +443,14 @@ impl Wallet {
         &self.chain_id
     }
 
+    /// Returns whether it's currently allowed for [real account ID](Self::real_account_id) to pay
+    /// for gas costs from his own balance. See [`.pay_for_gas()`](Self::pay_for_gas) for details.
+    #[must_use]
+    #[inline]
+    pub const fn pays_for_gas(&self) -> bool {
+        self.pays_for_gas
+    }
+
     /// Get `timeout`, i.e. fixed maximum validity for each nonce in signed
     /// requests
     #[inline]
@@ -421,31 +458,35 @@ impl Wallet {
         self.timeout
     }
 
-    /// Sign on-chain request to be executed on behalf of
-    /// [effective account ID](Self::account_id).
+    /// Sign on-chain request to be executed on behalf of [effective account ID](Self::account_id).
     ///
-    /// The returned [`RequestMessage`] along with the proof should be delivered to
-    /// [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed) method of
-    /// [real account ID](Self::real_account_id) of this wallet.
+    /// The returned [`RequestMessage`] along with the proof (i.e. signature) should be relayed via
+    /// [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed) method or MAY be submitted
+    /// as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md) on
+    /// [real account ID](Self::real_account_id) of this wallet if it [`pays_for_gas`](Self::pays_for_gas).
     ///
-    /// NOTE: The wallet account itself might **not** be initialized yet. See
-    /// [`.state_init()`](Wallet::state_init).
+    /// Use [`.pay_for_gas()`](Self::pay_for_gas) to opt-in or opt-out from gas payment explicitly.
+    ///
+    /// If the configured [extension chain](Self::as_extension_chain) is non-empty, the request
+    /// is wrapped to go through it before signing. The wallet account itself might **not** be
+    /// initialized yet. See [`.state_init()`](Wallet::state_init).
     #[cfg_attr(feature = "tracing", instrument(skip_all, fields(
         account_id = %self.account_id(),
-        // TODO: msg.pay_for_gas?
-        msg.chain_id = self.chain_id(),
+        msg.chain_id = %self.chain_id(),
         msg.signer_id = %self.real_account_id(),
+        msg.pay_for_gas,
         msg.nonce,
         msg.created_at,
         msg.timeout_secs,
         msg.hash,
     )))]
-    pub async fn sign(&self, request: impl Into<Request>) -> Result<(RequestMessage, Proof)> {
-        let msg = self.wrap_request_msg(request);
+    pub async fn sign(&self, request: impl Into<Request>) -> Result<SignedRequest> {
+        let msg = self.wrap_request_msg(request.into());
 
         #[cfg(feature = "tracing")]
         record_all!(
             Span::current(),
+            %msg.pay_for_gas,
             msg.nonce,
             %msg.created_at,
             msg.timeout_secs = msg.timeout.as_secs(),
@@ -461,16 +502,16 @@ impl Wallet {
             "on-chain message signed",
         );
 
-        Ok((msg, proof))
+        Ok(SignedRequest::new(msg, proof))
     }
 
     /// Wraps [`Request`] in [`RequestMessage`] for signing
     #[must_use = "`.sign()` the wrapped request"]
     #[inline]
-    fn wrap_request_msg(&self, request: impl Into<Request>) -> RequestMessage {
+    fn wrap_request_msg(&self, request: Request) -> RequestMessage {
         RequestMessage {
-            pay_for_gas: false, // TODO: add support for External Contract Calls
-            chain_id: self.chain_id.clone(),
+            pay_for_gas: self.pays_for_gas(),
+            chain_id: self.chain_id().clone(),
             // signer is the real account ID
             signer_id: self.real_account_id().clone(),
             nonce: self.nonces.next(),
@@ -480,9 +521,10 @@ impl Wallet {
             timeout: self.timeout(),
             // Recursively wrap request as `w_execute_extension()` FunctionCall
             // for each extension in the chain (starting from the last one)
-            request: self.as_extension_chain().iter().rfold(
-                request.into(),
-                |request, extension| {
+            request: self
+                .as_extension_chain()
+                .iter()
+                .rfold(request, |request, extension| {
                     NearPromise::new(extension)
                         .function_call(
                             FunctionCall::name("w_execute_extension")
@@ -491,8 +533,7 @@ impl Wallet {
                                 .args_json(json!({ "request": request })),
                         )
                         .into()
-                },
-            ),
+                }),
         }
     }
 
@@ -502,7 +543,7 @@ impl Wallet {
     /// to top-level resolver ID. Empty path means that the returned authorization is top-level itself.
     #[cfg_attr(feature = "tracing", instrument(skip_all, fields(
         account_id = %self.account_id(),
-        msg.chain_id = self.chain_id(),
+        msg.chain_id = %self.chain_id(),
         msg.signer_id = %self.real_account_id(),
         msg.top_level_id,
         msg.depth,
@@ -542,7 +583,7 @@ impl Wallet {
         Ok(self.wrap_offchain_msg(msg, proof))
     }
 
-    fn wrap_offchain_msg(&self, msg: OffchainMessage, proof: String) -> String {
+    fn wrap_offchain_msg(&self, msg: OffchainMessage, proof: Proof) -> String {
         iter::once(self.real_account_id())
             .chain(self.as_extension_chain())
             // wrap only while there is a next extension in the chain
@@ -557,7 +598,7 @@ impl Wallet {
             .into()
     }
 
-    /// Reseed the nonces and invalidate the current block. Use it in case of a collision.
+    /// Reseed the nonces. Use it in case of a collision.
     #[inline]
     pub fn reseed_nonces(&self) {
         self.nonces.reseed();
@@ -592,10 +633,13 @@ impl From<Wallet> for AccountId {
 const _: () = {
     use defuse_wallet::actions::NearAction;
     use near_kit::{
-        Near, TxSender,
-        protocol::Action,
-        rpc::{AccountState, BlockReference, ExecutionStatus, Finality, RpcError, SendTxResponse},
-        transaction::Final,
+        Error as KitError, Near, TxSender,
+        protocol::{Action, ExternalCall, InvalidTxError},
+        rpc::{
+            AccountState, BlockReference, ExecutionStatus, Finality, RpcError, SendTxResponse,
+            TxExecutionStatus,
+        },
+        transaction::{Final, Included, WaitLevel},
     };
 
     use crate::relayer::{WalletRelayRequest, WalletRelayer};
@@ -615,9 +659,12 @@ const _: () = {
             self
         }
 
-        /// Configure [relayer](WalletRelayer) for this wallet.
+        /// Configure a [relayer](WalletRelayer) for this wallet to [send](Self::sign_and_send)
+        /// on-chain requests without paying for gas costs.
         ///
-        /// This is currently required for [`.sign_and_send()`](Self::sign_and_send) to work.
+        /// **NOTE**: this method does **NOT** automatically set [`.pay_for_gas(false)`](Self::pay_for_gas):
+        /// previously enabled gas payments MAY still result into signed requests submitted as
+        /// external calls and incur gas costs on [real account ID](Self::real_account_id).
         #[must_use]
         #[inline]
         pub fn with_relayer<R>(mut self, relayer: R) -> Self
@@ -626,6 +673,18 @@ const _: () = {
             R::Error: StdError + Send + Sync + 'static,
         {
             self.relayer = Some(Arc::new(relayer));
+            self
+        }
+
+        /// Remove the [configured relayer](Self::with_relayer), if any.
+        ///
+        /// Without a relayer, [`.sign_and_send()`](Self::sign_and_send) requires
+        /// [`.pay_for_gas(true)`](Self::pay_for_gas) and a [client](Self::with_client) to send
+        /// signed requests as External Contract Calls.
+        #[must_use]
+        #[inline]
+        pub fn without_relayer(mut self) -> Self {
+            self.relayer = None;
             self
         }
 
@@ -638,23 +697,12 @@ const _: () = {
         #[inline]
         fn client(&self) -> near_kit::Near {
             self.try_client()
-                .expect("client was not configured, use `with_client()` to set one")
-        }
-
-        #[inline]
-        fn try_relayer(&self) -> Option<&dyn self::relayer::DynWalletRelayer> {
-            self.relayer.as_deref()
-        }
-
-        #[track_caller]
-        #[inline]
-        fn relayer(&self) -> &dyn self::relayer::DynWalletRelayer {
-            self.try_relayer()
-                .expect("relayer was not configured, use `with_relayer()` to set one")
+                .expect("client is not configured, use `with_client()` to set one")
         }
 
         /// Check if [real account ID](Self::real_account_id) is initialized on-chain.
         async fn check_initialized(&self) -> Result<bool> {
+            // TODO: check all accounts, including existence of extension chain...?
             let initialized = match self
                 .client()
                 .rpc()
@@ -680,8 +728,9 @@ const _: () = {
         ///
         /// # Panics
         ///
-        /// This method panics when called on wallet with non-empty configured
-        /// [extension chain](Self::as_extension_of).
+        /// This method panics if the client is not [set](Self::with_client) or when called
+        /// on wallet with non-empty configured [extension chain](Self::as_extension_of).
+        /// Use [`.as_self()`](Self::as_self) to ensure acting as real account ID.
         pub async fn initialize(&self) -> Result<()> {
             assert!(
                 self.as_extension_chain().is_empty(),
@@ -724,26 +773,91 @@ const _: () = {
             Ok(())
         }
 
-        /// [Sign](Self::sign) the given on-chain [request](Request) to be
-        /// executed on behalf of [effective account ID](Self::account_id) and
-        /// relay it.
+        /// [Sign](Self::sign) the given on-chain [request](Request) to be executed on behalf of
+        /// [effective account ID](Self::account_id) and send it.
+        ///
+        /// If the configured [extension chain](Self::as_extension_chain) is non-empty, the request
+        /// is first wrapped to go through it. Then the resulting request is signed and sent to the
+        /// [real account ID](Self::real_account_id), optionally initializing it with
+        /// [`state_init`](Self::state_init), if known. If a relayer is currently [set](Self::with_relayer)
+        /// for this wallet, it will be used to relay signed request, so it's free of charge.
+        /// Otherwise, the signed request is sent as an
+        /// [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md),
+        /// which incurs gas costs for the whole transaction on [real account ID](Self::real_account_id)
+        /// and requires it to have enough NEAR balance to pay for it.
+        ///
+        /// # External Contract Call in-flight limits
+        ///
+        /// As per [NEP-667](https://github.com/near/NEPs/blob/master/neps/nep-0667.md), Near
+        /// blockchain currently has a limit of at most one _in-flight_ External Contract Call per
+        /// account. In-flight calls are those already included in the chain but not yet executed.
+        /// RPC nodes MAY keep a queue of "pending" external calls, but it's not guaranteed though.
+        ///
+        /// # Front-running
+        ///
+        /// In theory, signed requests can be front-run by any other observer, even when using a
+        /// relayer. This may result into this method returning an error, while still being
+        /// executed on-chain.
         ///
         /// # Panics
         ///
-        /// This method panics if relayer is not [configured](Self::with_relayer)
-        /// for this wallet.
+        /// This method panics if no [relayer](Self::with_relayer) is configured and either:
+        ///
+        /// * No [client](Self::with_client) is configured
+        /// * [Gas payment](Self::pay_for_gas) is explicitly disabled
         pub async fn sign_and_send(&self, request: impl Into<Request>) -> Result<SendTxResponse> {
-            // check before signing if relayer is set
-            let relayer = self.relayer();
+            assert!(
+                self.relayer.is_some() || self.pays_for_gas(),
+                "A relayer is required when gas payment is disabled",
+            );
 
-            let (msg, proof) = self.sign(request).await?;
+            let signed = self.sign(request).await?;
 
-            let mut req = WalletRelayRequest::new(msg, proof);
-            if let Some(state_init) = self.state_init() {
-                req = req.state_init(state_init.clone());
+            if let Some(relayer) = &self.relayer {
+                let mut req = WalletRelayRequest::new(signed);
+                if let Some(state_init) = self.state_init() {
+                    req = req.state_init(state_init.clone());
+                }
+
+                return relayer.relay_wallet_msg(req).await.context("relayer");
             }
 
-            relayer.relay_wallet_msg(req).await.context("relayer")
+            self.send_external_call(&signed)
+                .await
+                .context("external call")
+        }
+
+        async fn send_external_call(
+            &self,
+            signed: &SignedRequest,
+        ) -> Result<SendTxResponse, KitError> {
+            let mut call = ExternalCall::new(
+                &signed.msg.signer_id, // real account ID
+                borsh::to_vec(signed).expect("borsh serialization failed"),
+            );
+            if let Some(state_init) = self.state_init() {
+                call = call.with_state_init(state_init.clone());
+            }
+
+            let resp = tokio::time::timeout(
+                signed
+                    .msg
+                    .deadline()
+                    .saturating_add_unsigned(BLOCKCHAIN_LAG)
+                    .duration_since(Timestamp::now())
+                    .map_err(|_elapsed| KitError::InvalidTx(InvalidTxError::Expired.into()))?,
+                self.client()
+                    .rpc()
+                    .send_external_call(&call, TxExecutionStatus::Included),
+            )
+            .await
+            .map_err(|_elapsed| RpcError::Timeout {
+                message: "request timeout exceeded while waiting for RPC response".to_string(),
+                transaction_hash: None,
+                cause: None,
+            })??;
+
+            Included::convert(resp, call.contract_id()).map_err(Into::into)
         }
 
         /// Create a new MPC signer for curve with given domain that can sign
@@ -879,3 +993,28 @@ const _: () = {
         }
     }
 };
+
+/// Signed [`RequestMessage`]
+#[serde_as]
+#[cfg_attr(feature = "schemars-v0_8", derive(::schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, BorshSerialize, BorshDeserialize,
+)]
+pub struct SignedRequest {
+    /// On-chain request message
+    pub msg: RequestMessage,
+
+    /// Proof (i.e. signature)
+    #[serde_as(as = "::serde_with::base64::Base64")]
+    pub proof: Proof,
+}
+
+impl SignedRequest {
+    #[inline]
+    pub fn new(msg: RequestMessage, proof: impl Into<Proof>) -> Self {
+        Self {
+            msg,
+            proof: proof.into(),
+        }
+    }
+}

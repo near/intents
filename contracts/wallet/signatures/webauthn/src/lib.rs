@@ -10,10 +10,10 @@ pub use defuse_webauthn as webauthn;
 
 use core::marker::PhantomData;
 
+use borsh::{BorshDeserialize, BorshSerialize};
 use defuse_crypto::Curve;
 use defuse_wallet::{RequestMessage, SignatureSchema, offchain::OffchainMessage};
 use defuse_webauthn::{Algorithm, UserVerification, Webauthn, WebauthnAssertion};
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 /// Webauthn wallet [signature schema](SignatureSchema).
 ///
@@ -27,14 +27,14 @@ where
     <A::Curve as Curve>::Signature: TryFrom<A::Signature>,
     for<'a> <A::Curve as Curve>::PublicKey: TryFrom<&'a A::PublicKey>,
 {
-    fn verify_hash(public_key: &A::PublicKey, hash: &[u8; 32], proof: &str) -> bool {
+    fn verify_hash(public_key: &A::PublicKey, hash: &[u8; 32], proof: &[u8]) -> bool {
         // try to convert public key
         let Ok(public_key) = <A::Curve as Curve>::PublicKey::try_from(public_key) else {
             return false;
         };
 
         // try to deserialize proof
-        let Ok(proof) = serde_json::from_str::<WalletWebauthnProof<A::Signature>>(proof) else {
+        let Ok(proof) = borsh::from_slice::<WalletWebauthnProof<A::Signature>>(proof) else {
             return false;
         };
 
@@ -63,7 +63,11 @@ where
     type PublicKey = A::PublicKey;
 
     #[inline]
-    fn verify_request_msg(public_key: &Self::PublicKey, msg: &RequestMessage, proof: &str) -> bool {
+    fn verify_request_msg(
+        public_key: &Self::PublicKey,
+        msg: &RequestMessage,
+        proof: &[u8],
+    ) -> bool {
         Self::verify_hash(public_key, &msg.hash(), proof)
     }
 
@@ -71,7 +75,7 @@ where
     fn verify_offchain_msg(
         public_key: &Self::PublicKey,
         msg: &OffchainMessage,
-        proof: &str,
+        proof: &[u8],
     ) -> bool {
         Self::verify_hash(public_key, &msg.hash(), proof)
     }
@@ -84,21 +88,15 @@ pub trait WalletWebauthnAlgorithm: Algorithm {
     type PublicKey;
 
     /// Used as [`WalletWebauthnProof::signature`]
-    type Signature: DeserializeOwned;
+    type Signature: BorshDeserialize;
 }
 
-/// JSON proof used by [`WalletWebauthn`]
+/// Borsh-encoded proof used by [`WalletWebauthn`]
 #[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]
-#[cfg_attr(
-    feature = "borsh",
-    derive(::borsh::BorshSerialize, ::borsh::BorshDeserialize),
-    cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
-)]
-#[cfg_attr(feature = "schemars-v0_8", derive(::schemars::JsonSchema))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
 pub struct WalletWebauthnProof<S> {
     /// Signed assertion
-    #[serde(flatten)]
     pub assertion: WebauthnAssertion,
 
     /// [`Algorithm`]-specific signature

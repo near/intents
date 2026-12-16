@@ -11,7 +11,7 @@ use futures::{
     stream::{self, FuturesUnordered},
 };
 use near_kit::{
-    CryptoHash, SigningNear,
+    AccountIdRef, CryptoHash, SigningNear,
     protocol::{Action, PublishMode},
     rpc::Finality,
     transaction::Final,
@@ -51,8 +51,8 @@ async fn rotate(
                 .function_call(
                     FunctionCall::name("w_execute_signed")
                         .attach_deposit(NearToken::from_yoctonear(1))
-                        .args_json({
-                            let (msg, proof) = extension
+                        .args_json(
+                            extension
                                 .sign(
                                     NearPromise::new(master.real_account_id()).function_call(
                                         FunctionCall::name("w_execute_extension")
@@ -66,10 +66,8 @@ async fn rotate(
                                     ),
                                 )
                                 .await
-                                .unwrap();
-
-                            json!({ "msg": msg, "proof": proof })
-                        })
+                                .unwrap(),
+                        )
                         .gas(Gas::from_tgas(20)),
                 )]),
         )
@@ -102,6 +100,100 @@ async fn rotate(
         .unwrap()
         .checked()
         .expect("extension should be able to execute requests on behalf of root");
+}
+
+#[rstest]
+#[tokio::test]
+#[awt]
+async fn external(
+    #[future] near: SigningNear,
+
+    #[from(wallet)]
+    #[future]
+    wallet: Wallet,
+) {
+    const RECEIVER_ID: &AccountIdRef =
+        AccountIdRef::new_or_panic("0u0000000000000000000000000000000000000000000000000000");
+
+    let wallet = wallet.without_relayer().pay_for_gas(true);
+    // fund wallet first
+    near.transaction(&wallet)
+        .add_action(Action::transfer(NearToken::from_near(2)))
+        .wait_until::<Final>()
+        .await
+        .unwrap()
+        .checked()
+        .unwrap();
+
+    let sent = wallet
+        .sign_and_send(NearPromise::new(RECEIVER_ID).transfer(NearToken::from_near(1)))
+        .await
+        .unwrap();
+    near.near()
+        .tx_status(&sent.transaction_hash, sent.sender_id)
+        .wait_until::<Final>()
+        .await
+        .unwrap()
+        .checked()
+        .unwrap();
+
+    assert_eq!(
+        near.near()
+            .rpc()
+            .view_account(RECEIVER_ID, Finality::Final)
+            .await
+            .unwrap()
+            .amount,
+        NearToken::from_near(1),
+        "receiver should have received 1 NEAR"
+    );
+    assert!(
+        near.near()
+            .rpc()
+            .view_account(wallet.real_account_id(), Finality::Final)
+            .await
+            .unwrap()
+            .amount
+            < NearToken::from_near(1),
+        "external call should have spent NEARs on gas costs"
+    );
+}
+
+#[rstest]
+#[case::empty("")]
+#[case::test("test")]
+#[case::json(JsonPayload {
+    domain: "Near MPC".to_string(),
+    action: "sign".to_string(),
+    msg: "Hello, Near!".to_string(),
+}.into())]
+#[tokio::test]
+#[awt]
+async fn w_resolve_auth(
+    #[case] payload: String,
+
+    #[from(extension)]
+    #[with(3)] // extensions depth
+    #[future]
+    wallet: Wallet,
+
+    #[with(3)] // sub-authorizations depth
+    #[future]
+    resolver: RpcResolver,
+) {
+    let authorization = wallet
+        .sign_offchain_msg(&payload, None) // top-level
+        .await
+        .expect("failed to sign");
+
+    let resolved = resolver
+        .with_state_init(wallet.state_init().cloned().unwrap())
+        .resolve_auth(wallet.account_id(), &authorization)
+        .await
+        .expect("invalid authorization");
+
+    println!("{authorization}\n{} -> {resolved}", wallet.account_id());
+    assert_eq!(payload, resolved, "resolved invalid payload");
 }
 
 #[rstest]
@@ -173,43 +265,6 @@ async fn w_init(
             .amount,
         NearToken::from_near(5),
     );
-}
-
-#[rstest]
-#[case::empty("")]
-#[case::test("test")]
-#[case::json(JsonPayload {
-    domain: "Near MPC".to_string(),
-    action: "sign".to_string(),
-    msg: "Hello, Near!".to_string(),
-}.into())]
-#[tokio::test]
-#[awt]
-async fn w_resolve_auth(
-    #[case] payload: String,
-
-    #[from(extension)]
-    #[with(3)] // extensions depth
-    #[future]
-    wallet: Wallet,
-
-    #[with(3)] // sub-authorizations depth
-    #[future]
-    resolver: RpcResolver,
-) {
-    let authorization = wallet
-        .sign_offchain_msg(&payload, None) // top-level
-        .await
-        .expect("failed to sign");
-
-    let resolved = resolver
-        .with_state_init(wallet.state_init().cloned().unwrap())
-        .resolve_auth(wallet.account_id(), &authorization)
-        .await
-        .expect("invalid authorization");
-
-    println!("{authorization}\n{} -> {resolved}", wallet.account_id());
-    assert_eq!(payload, resolved, "resolved invalid payload");
 }
 
 #[fixture]

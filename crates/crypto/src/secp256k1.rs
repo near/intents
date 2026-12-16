@@ -1,5 +1,7 @@
 //! Secp256k1 (a.k.a. k256) Elliptic Curve Digital Signature Algorithm
 
+use core::array::TryFromSliceError;
+
 pub use k256;
 
 use k256::{
@@ -188,7 +190,7 @@ const _: () = {
     derive_more::Into,
 )]
 #[as_ref([u8], [u8; 64])]
-#[into(owned, ref)]
+#[into(owned, owned(Vec<u8>), ref)]
 #[repr(transparent)]
 pub struct Secp256k1UncompressedPublicKey(
     // schemars@0.8 ignores `with` at struct level for newtypes; must be on the field
@@ -224,6 +226,24 @@ impl Secp256k1UncompressedPublicKey {
         Self(hex_literal::hex!(
             "85a66984273f338ce4ef7b85e5430b008307e8591bb7c1b980852cf6423770b801f41e9438155eb53a5e20f748640093bb42ae3aeca035f7b7fd7a1a21f22f68"
         ))
+    }
+}
+
+impl TryFrom<Vec<u8>> for Secp256k1UncompressedPublicKey {
+    type Error = Vec<u8>;
+
+    #[inline]
+    fn try_from(value: Vec<u8>) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
+    }
+}
+
+impl TryFrom<&[u8]> for Secp256k1UncompressedPublicKey {
+    type Error = TryFromSliceError;
+
+    #[inline]
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
     }
 }
 
@@ -312,7 +332,7 @@ impl TryFrom<&Secp256k1UncompressedPublicKey> for Secp256k1CompressedPublicKey {
     derive_more::Into,
 )]
 #[as_ref([u8], [u8; 33])]
-#[into(owned, ref)]
+#[into(owned, owned(Vec<u8>), ref)]
 #[repr(transparent)]
 pub struct Secp256k1CompressedPublicKey(
     // schemars@0.8 ignores `with` at struct level for newtypes; must be on the field
@@ -325,6 +345,24 @@ impl Secp256k1CompressedPublicKey {
         Self(hex_literal::hex!(
             "0285a66984273f338ce4ef7b85e5430b008307e8591bb7c1b980852cf6423770b8"
         ))
+    }
+}
+
+impl TryFrom<Vec<u8>> for Secp256k1CompressedPublicKey {
+    type Error = Vec<u8>;
+
+    #[inline]
+    fn try_from(value: Vec<u8>) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
+    }
+}
+
+impl TryFrom<&[u8]> for Secp256k1CompressedPublicKey {
+    type Error = TryFromSliceError;
+
+    #[inline]
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
     }
 }
 
@@ -414,7 +452,7 @@ impl TryFrom<&Secp256k1CompressedPublicKey> for Secp256k1UncompressedPublicKey {
     derive_more::Into,
 )]
 #[as_ref([u8], [u8; 64])]
-#[into(owned, ref)]
+#[into(owned, owned(Vec<u8>), ref)]
 #[repr(transparent)]
 pub struct Secp256k1Signature(
     // schemars@0.8 ignores `with` at struct level for newtypes; must be on the field
@@ -427,6 +465,24 @@ impl Secp256k1Signature {
         Self(hex_literal::hex!(
             "7800a70d05cde2c49ed546a6ce887ce6027c2c268c0285f6efef0cdfc4366b23643790f67a86468ee8301ed12cfffcb07c6530f90a9327ec057800fabd332e47"
         ))
+    }
+}
+
+impl TryFrom<Vec<u8>> for Secp256k1Signature {
+    type Error = Vec<u8>;
+
+    #[inline]
+    fn try_from(value: Vec<u8>) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
+    }
+}
+
+impl TryFrom<&[u8]> for Secp256k1Signature {
+    type Error = TryFromSliceError;
+
+    #[inline]
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
     }
 }
 
@@ -492,7 +548,7 @@ impl TryFrom<&Secp256k1Signature> for Signature {
     derive_more::Into,
 )]
 #[as_ref([u8], [u8; 65])]
-#[into(owned, ref)]
+#[into(owned, owned(Vec<u8>), ref)]
 #[repr(transparent)]
 pub struct Secp256k1RecoverableSignature(
     // schemars@0.8 ignores `with` at struct level for newtypes; must be on the field
@@ -505,6 +561,24 @@ impl Secp256k1RecoverableSignature {
         Self(hex_literal::hex!(
             "7800a70d05cde2c49ed546a6ce887ce6027c2c268c0285f6efef0cdfc4366b23643790f67a86468ee8301ed12cfffcb07c6530f90a9327ec057800fabd332e4701"
         ))
+    }
+}
+
+impl TryFrom<Vec<u8>> for Secp256k1RecoverableSignature {
+    type Error = Vec<u8>;
+
+    #[inline]
+    fn try_from(value: Vec<u8>) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
+    }
+}
+
+impl TryFrom<&[u8]> for Secp256k1RecoverableSignature {
+    type Error = TryFromSliceError;
+
+    #[inline]
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
     }
 }
 

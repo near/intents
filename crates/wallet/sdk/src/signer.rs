@@ -10,7 +10,7 @@ use defuse_wallet::{RequestMessage, SignatureSchema, offchain::OffchainMessage};
 use impl_tools::autoimpl;
 
 /// A proof for [`w_execute_signed(msg, proof)`](defuse_wallet::contract::Wallet::w_execute_signed)
-pub type Proof = String;
+pub type Proof = Vec<u8>;
 
 /// A signer that can sign [`RequestMessage`] according to specific
 /// [`SignatureSchema`].
@@ -25,12 +25,13 @@ pub trait WalletSigner<S: SignatureSchema>: Sync {
     /// Returns public key of the signer.
     fn public_key(&self) -> S::PublicKey;
 
-    /// Sign [`RequestMessage`] according to [`SignatureSchema`]
-    /// and return a proof serialized to string ready to be submitted to
-    /// [`w_execute_signed(msg, proof)`](defuse_wallet::contract::Wallet::w_execute_signed) contract method
+    /// Sign [`RequestMessage`] according to [`SignatureSchema`] and return a proof ready to be
+    /// submitted to [`w_execute_signed(msg, proof)`](defuse_wallet::contract::Wallet::w_execute_signed)
+    /// contract method.
     async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error>;
 
-    /// Sign [`OffchainMessage`] according to [`SignatureSchema`] and return a [proof](field@defuse_wallet::WalletAuthorization::Signature::proof).
+    /// Sign [`OffchainMessage`] according to [`SignatureSchema`] and return a
+    /// [proof](field@defuse_wallet::WalletAuthorization::Signature::proof).
     async fn sign_offchain_msg(&self, msg: &OffchainMessage) -> Result<Proof, Self::Error>;
 }
 

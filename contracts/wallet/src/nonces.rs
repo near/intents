@@ -120,8 +120,8 @@ impl Nonces {
         self.check_cleanup();
 
         let now = Timestamp::now();
-        // check that `created_at` is in `[now - min(self.timeout, msg.timeout), now]`
-        if !(now - self.timeout.min(timeout) <= created_at && created_at <= now) {
+        let earliest = now - self.timeout.min(timeout);
+        if !(earliest..=now).contains(&created_at) {
             return Err(NonceError::ExpiredOrFuture);
         }
 

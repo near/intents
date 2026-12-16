@@ -12,45 +12,29 @@ readme = "../../README.md"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-defuse-crypto = { workspace = true, features = ["serde"] }
-defuse-wallet = { workspace = true, features = ["borsh", "digest", "serde"] }
-defuse-webauthn.workspace = true
-
-serde = { workspace = true, features = ["derive"] }
-serde_json.workspace = true
+borsh = { workspace = true, features = ["derive"] }
+defuse-crypto = { workspace = true, features = ["borsh"] }
+defuse-wallet = { workspace = true, features = ["borsh", "digest"] }
+defuse-webauthn = { workspace = true, features = ["borsh"] }
 
 arbitrary = { workspace = true, features = ["derive"], optional = true }
-borsh = { workspace = true, features = ["derive"], optional = true }
 defuse-wallet-sdk = { workspace = true, default-features = false, optional = true }
 impl-tools = { workspace = true, optional = true }
-schemars = { workspace = true, features = ["derive"], optional = true }
 
 [features]
 ed25519 = ["defuse-crypto/ed25519", "defuse-webauthn/ed25519"]
 p256 = ["defuse-crypto/p256", "defuse-webauthn/p256"]
 
-abi = [
-  "borsh-schema",
-  "defuse-crypto/abi",
-  "defuse-webauthn/abi",
-  "schemars-v0_8",
-]
+abi = ["borsh-schema", "defuse-crypto/abi", "defuse-webauthn/abi"]
 arbitrary = [
   "defuse-crypto/arbitrary",
   "defuse-webauthn/arbitrary",
   "dep:arbitrary",
 ]
-borsh = ["defuse-crypto/borsh", "defuse-webauthn/borsh", "dep:borsh"]
 borsh-schema = [
-  "borsh",
   "borsh/unstable__schema",
   "defuse-crypto/borsh-schema",
   "defuse-webauthn/borsh-schema",
-]
-schemars-v0_8 = [
-  "defuse-crypto/schemars-v0_8",
-  "defuse-webauthn/schemars-v0_8",
-  "dep:schemars",
 ]
 mock = [
   "defuse-crypto/signing",

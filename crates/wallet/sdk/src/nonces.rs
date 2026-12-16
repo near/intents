@@ -5,15 +5,6 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 /// for the same wallet contract instance. This algorithm withstands signers
 /// restarts and allows more signers to join silently while keeping collision
 /// probability relatively low.
-///
-/// Unfortunately, [`.next()`](Self::next) needs a mutable reference and can't
-/// achieve the same using only atomics because of the partial CAS operation
-/// required when randomizing high 27 bits. See [`crate::RequestMessage::nonce`].
-///
-/// As a result, `ConcurrentNonces` doesn't implement [`Clone`](Clone). Clonable
-/// same-account signers are recommended to wrap it in `Arc<Mutex<_>>` instead of
-/// re-creating it every time, so that at least signers in the same process draw
-/// nonces from a single shared pool.
 #[derive(Debug)]
 pub struct ConcurrentNonces(AtomicU64);
 
@@ -53,6 +44,7 @@ impl ConcurrentNonces {
         (bucket << SLOT_BITS) | slot
     }
 
+    #[inline]
     pub fn reseed(&self) {
         // install the new seed and reset the ticket in one atomic store
         self.0.store(rand::random::<u32>().into(), Relaxed);

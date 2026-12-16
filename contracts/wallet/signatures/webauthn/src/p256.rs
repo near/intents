@@ -46,18 +46,31 @@ mod tests {
                 )
                 .into(),
         },
-        r#"{"authenticator_data":"SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MdAAAAAA==","client_data_json":"{\"type\":\"webauthn.get\",\"challenge\":\"fIVgtROAVRZ2pU2sSdzB4AmvMCBVbN6OHiFyeC_9Z3U\",\"origin\":\"http://localhost:5173\",\"crossOrigin\":false}","signature":"p256:2S9WKwvKY7zgLaC9ihYDMQmbGtCvqqYy6RvvpgqRs7VXBR3GKXke4LKLNKyvtWRRB3dmU3awuCh2EYY7Sfk34qmh"}"#
+        &hex!(
+            // authenticator_data
+            "2500000049960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba"
+            "831d97631d00000000"
+            // client_data_json
+            "860000007b2274797065223a22776562617574686e2e676574222c226368616c"
+            "6c656e6765223a226649566774524f4156525a327055327353647a4234416d76"
+            "4d434256624e364f4869467965435f395a3355222c226f726967696e223a2268"
+            "7474703a2f2f6c6f63616c686f73743a35313733222c2263726f73734f726967"
+            "696e223a66616c73657d"
+            // P-256 signature (r || s)
+            "47b3d7f1b7a1c4515f6bc87f78ca1749781c8ffa72ce550316898df1803ed50d"
+            "1230531a1b805b28925e4005898e7e7c64003c01c7664433ef22a15949c05f58"
+        )
     )]
     fn verify_ok(
         #[case] public_key: impl Into<P256CompressedPublicKey>,
         #[case] msg: RequestMessage,
-        #[case] proof: &str,
+        #[case] proof: &[u8],
     ) {
         assert!(
             WalletWebauthn::<P256, IgnoreUserVerification>::verify_request_msg(
                 &public_key.into(),
                 &msg,
-                proof
+                proof,
             ),
             "signature is invalid"
         );

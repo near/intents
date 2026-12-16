@@ -1,5 +1,7 @@
 //! P256 (a.k.a. secp256r1) Elliptic Curve Digital Signature Algorithm
 
+use core::array::TryFromSliceError;
+
 pub use p256;
 use p256::{
     Sec1Point,
@@ -114,7 +116,7 @@ const _: () = {
     derive_more::Into,
 )]
 #[as_ref([u8], [u8; 64])]
-#[into(owned, ref)]
+#[into(owned, owned(Vec<u8>), ref)]
 #[repr(transparent)]
 pub struct P256UncompressedPublicKey(
     // schemars@0.8 ignores `with` at struct level for newtypes; must be on the field
@@ -150,6 +152,24 @@ impl P256UncompressedPublicKey {
         Self(hex_literal::hex!(
             "b87da10683d04e6ec4e2f1775556a63cbb01be843058eb737fe02f9e22663093cf61b416dfb33ba2e32e9c6f3a09d84fa90d0ab9709f4a298d52e0799c8217f5"
         ))
+    }
+}
+
+impl TryFrom<Vec<u8>> for P256UncompressedPublicKey {
+    type Error = Vec<u8>;
+
+    #[inline]
+    fn try_from(value: Vec<u8>) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
+    }
+}
+
+impl TryFrom<&[u8]> for P256UncompressedPublicKey {
+    type Error = TryFromSliceError;
+
+    #[inline]
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
     }
 }
 
@@ -220,7 +240,7 @@ impl TryFrom<&P256UncompressedPublicKey> for VerifyingKey {
     derive_more::Into,
 )]
 #[as_ref([u8], [u8; 33])]
-#[into(owned, ref)]
+#[into(owned, owned(Vec<u8>), ref)]
 #[repr(transparent)]
 pub struct P256CompressedPublicKey(
     // schemars@0.8 ignores `with` at struct level for newtypes; must be on the field
@@ -233,6 +253,24 @@ impl P256CompressedPublicKey {
         Self(hex_literal::hex!(
             "03b87da10683d04e6ec4e2f1775556a63cbb01be843058eb737fe02f9e22663093"
         ))
+    }
+}
+
+impl TryFrom<Vec<u8>> for P256CompressedPublicKey {
+    type Error = Vec<u8>;
+
+    #[inline]
+    fn try_from(value: Vec<u8>) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
+    }
+}
+
+impl TryFrom<&[u8]> for P256CompressedPublicKey {
+    type Error = TryFromSliceError;
+
+    #[inline]
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
     }
 }
 
@@ -324,7 +362,7 @@ impl TryFrom<&P256UncompressedPublicKey> for P256CompressedPublicKey {
     derive_more::Into,
 )]
 #[as_ref([u8], [u8; 64])]
-#[into(owned, ref)]
+#[into(owned, owned(Vec<u8>), ref)]
 #[repr(transparent)]
 pub struct P256Signature(
     // schemars@0.8 ignores `with` at struct level for newtypes; must be on the field
@@ -337,6 +375,24 @@ impl P256Signature {
         Self(hex_literal::hex!(
             "002527c17a17d709ab62ffab033e0a26d901f5bee6686a0d605032828e490a7c47a9f4161e6a17688ae42a66adb67c9c22c86153afb08103b1e9eccd5314c271"
         ))
+    }
+}
+
+impl TryFrom<Vec<u8>> for P256Signature {
+    type Error = Vec<u8>;
+
+    #[inline]
+    fn try_from(value: Vec<u8>) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
+    }
+}
+
+impl TryFrom<&[u8]> for P256Signature {
+    type Error = TryFromSliceError;
+
+    #[inline]
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        value.try_into().map(Self)
     }
 }
 
