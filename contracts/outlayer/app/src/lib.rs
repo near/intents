@@ -4,10 +4,21 @@ pub mod client;
 pub mod contract;
 mod error;
 mod events;
-#[cfg(feature = "serde")]
-mod metadata;
 mod state;
 
-#[cfg(feature = "serde")]
-pub use self::metadata::CodeMetadata;
 pub use self::{error::*, events::*, state::*};
+
+/// The approved code hash and download URL read from the same contract state.
+#[cfg_attr(
+    feature = "serde",
+    ::cfg_eval::cfg_eval,
+    ::serde_with::serde_as,
+    derive(::serde::Serialize, ::serde::Deserialize),
+    cfg_attr(feature = "schemars-v0_8", derive(::schemars::JsonSchema))
+)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodeMetadata {
+    pub code_url: String,
+    #[cfg_attr(feature = "serde", serde_as(as = "::serde_with::hex::Hex"))]
+    pub code_hash: [u8; 32],
+}
