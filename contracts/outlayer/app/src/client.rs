@@ -5,6 +5,8 @@ use near_kit_primitives::{Gas, NearToken, contract};
 
 pub use defuse_serde_utils::hex::AsHex;
 
+use crate::CodeMetadata;
+
 #[contract]
 pub trait OutlayerAppContract {
     /// See [`oa_set_code()`](crate::contract::OutlayerApp::oa_set_code) method.
@@ -26,4 +28,6 @@ pub trait OutlayerAppContract {
     fn oa_code_hash(&self) -> AsHex<[u8; 32]>;
     /// See [`oa_code_url()`](crate::contract::OutlayerApp::oa_code_url) method.
     fn oa_code_url(&self) -> String;
+    /// See [`oa_code_metadata()`](crate::contract::OutlayerApp::oa_code_metadata) method.
+    fn oa_code_metadata(&self) -> CodeMetadata;
 }
