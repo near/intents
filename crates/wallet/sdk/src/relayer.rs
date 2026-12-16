@@ -131,17 +131,11 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
             tx.wait_until::<Included>(),
         )
         .await
-        .map_err(|_| {
-            Error::Rpc(
-                RpcError::Timeout {
-                    message: "request timeout exceeded while waiting for RPC response".to_string(),
-                    transaction_hash: None,
-                    cause: None,
-                }
-                .into(),
-            )
-        })
-        .flatten()
+        .map_err(|_| RpcError::Timeout {
+            message: "request timeout exceeded while waiting for RPC response".to_string(),
+            transaction_hash: None,
+            cause: None,
+        })?
     }
 }
 
