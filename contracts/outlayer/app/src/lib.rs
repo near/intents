@@ -18,7 +18,8 @@ pub use self::{error::*, events::*, state::*};
 )]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CodeMetadata {
-    pub code_url: String,
+    /// The approved SHA-256 digest of the code binary.
     #[cfg_attr(feature = "serde", serde_as(as = "::serde_with::hex::Hex"))]
     pub code_hash: [u8; 32],
+    pub code_url: String,
 }

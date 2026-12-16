@@ -108,8 +108,8 @@ const _: () = {
 
         fn oa_code_metadata(&self) -> CodeMetadata {
             CodeMetadata {
-                code_url: self.oa_code_url(),
                 code_hash: self.0.code_hash,
+                code_url: self.oa_code_url(),
             }
         }
     }

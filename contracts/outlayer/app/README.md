@@ -41,7 +41,7 @@ Transfers control to a new admin. Admin-only, requires 1 yoctoNEAR. Emits `Trans
 - `oa_admin_id()` — current admin
 - `oa_code_hash()` — approved hash (hex)
 - `oa_code_url()` — current code URL
-- `oa_code_metadata()` returns `{ "code_url": "…", "code_hash": "…" }` from one contract state. The hash uses the same hex encoding as `oa_code_hash()`.
+- `oa_code_metadata()` returns `code_hash` (approved SHA-256 in hex) and `code_url`.
 
 ## Events
 
