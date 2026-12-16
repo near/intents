@@ -161,9 +161,8 @@ pub struct Wallet {
 
     /// Current configured chain ID
     chain_id: ChainId,
-    /// Whether to explicitly allow/forbid real account ID to pay for gas costs of executing signed
-    /// on-chain requests.
-    pay_for_gas: Option<bool>,
+    /// Whether to allow real account ID to pay for gas costs of executing signed on-chain requests
+    pays_for_gas: bool,
     /// Fixed _maximum_ timeout for [`RequestMessage`]s.
     timeout: Duration,
     /// Semi-sequential nonces
@@ -219,7 +218,7 @@ impl Wallet {
             account_id: account_id.into(),
             state_init: None,               // state_init is unknown
             as_extension_chain: Vec::new(), // no extension chain is configured, by default
-            pay_for_gas: None,              // pay for gas only when not using a relayer, by default
+            pays_for_gas: false,            // disable gas payments, by default
             chain_id: MAINNET.to_string(),  // use mainnet, by default
             timeout: DEFAULT_TIMEOUT,
             nonces: Arc::new(ConcurrentNonces::new()),
@@ -233,29 +232,25 @@ impl Wallet {
         }
     }
 
-    /// Set [`pay_for_gas`](field@RequestMessage::pay_for_gas) flag explicitly for all further
-    /// signed on-chain requests.
+    /// Set whether to allow [real account ID](Self::real_account_id) to pay for gas costs of
+    /// [signed on-chain requests](Self::sign) from his own balance.
     ///
-    /// By default, on-chain requests are signed with `pay_for_gas` flag set only when a relayer
-    /// is _not_ [configured](Self::with_relayer). This method sets this flag for all further
-    /// requests explicitly, regardless of relayer configuration.
+    /// By default, gas payment is **disabled**, meaning that wallet will never pay for gas costs:
+    /// signed requests can only be [relayed](Self::with_relayer) to the wallet contract and
+    /// **cannot** be submitted as [External Contract Calls](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
     ///
-    /// Setting it to `false` means that wallet will never pay for gas costs: signed requests can
-    /// only be relayed to the wallet contract and cannot be submitted as
-    /// [External Contract Calls](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
-    ///
-    /// Setting it to `true` means that, even if a relayer is used, signed requests can still be
-    /// also executed as external calls. This allows to chose the delivery option _after_ signing
-    /// the request, but keep in mind that it allows a malicious relayer to pay for gas costs from
-    /// the NEAR balance of [real account ID](Self::real_account_id) instead of relaying a request
-    /// properly. Moreover, even if a relayer can be trusted, any other observer of on-chain
-    /// activity can still front-run the relayer's receipt and submit a request with the same
-    /// signature as an external call, which incurs gas costs for the whole transaction on the
+    /// Setting it to `true` means that, even if a relayer is used, [signed requests](Self::sign)
+    /// can still be **also** executed as external calls. This allows to chose the delivery option
+    /// _after_ signing the request, but keep in mind that it allows a malicious relayer to pay for
+    /// gas costs from the NEAR balance of [real account ID](Self::real_account_id) instead of
+    /// relaying a request properly. Moreover, even if a relayer can be trusted, any other observer
+    /// of on-chain activity can still front-run the relayer's receipt and submit a request with the
+    /// same signature as an external call, which incurs gas costs for the whole transaction on the
     /// wallet.
     #[must_use]
     #[inline]
-    pub const fn pay_for_gas(mut self, pay_for_gas: bool) -> Self {
-        self.pay_for_gas = Some(pay_for_gas);
+    pub const fn pay_for_gas(mut self, allow: bool) -> Self {
+        self.pays_for_gas = allow;
         self
     }
 
@@ -453,13 +448,7 @@ impl Wallet {
     #[must_use]
     #[inline]
     pub const fn pays_for_gas(&self) -> bool {
-        if let Some(pay_for_gas) = self.pay_for_gas {
-            return pay_for_gas;
-        }
-        cfg_select! {
-            feature = "near-kit" => self.relayer.is_none(),
-            _ => true
-        }
+        self.pays_for_gas
     }
 
     /// Get `timeout`, i.e. fixed maximum validity for each nonce in signed
@@ -471,15 +460,16 @@ impl Wallet {
 
     /// Sign on-chain request to be executed on behalf of [effective account ID](Self::account_id).
     ///
-    /// If the configured [extension chain](Self::as_extension_chain) is non-empty, the request
-    /// is wrapped to go through it. The returned [`RequestMessage`] along with the proof
-    /// (i.e. signature) should be relayed via
-    /// [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed)
-    /// method or submitted as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md)
-    /// on [real account ID](Self::real_account_id) of this wallet.
+    /// The returned [`RequestMessage`] along with the proof (i.e. signature) should be relayed via
+    /// [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed) method or MAY be submitted
+    /// as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md) on
+    /// [real account ID](Self::real_account_id) of this wallet if it [`pays_for_gas`](Self::pays_for_gas).
     ///
-    /// NOTE: The wallet account itself might **not** be initialized yet. See
-    /// [`.state_init()`](Wallet::state_init).
+    /// Use [`.pay_for_gas()`](Self::pay_for_gas) to opt-in or opt-out from gas payment explicitly.
+    ///
+    /// If the configured [extension chain](Self::as_extension_chain) is non-empty, the request
+    /// is wrapped to go through it before signing. The wallet account itself might **not** be
+    /// initialized yet. See [`.state_init()`](Wallet::state_init).
     #[cfg_attr(feature = "tracing", instrument(skip_all, fields(
         account_id = %self.account_id(),
         msg.chain_id = %self.chain_id(),
@@ -672,7 +662,9 @@ const _: () = {
         /// Configure a [relayer](WalletRelayer) for this wallet to [send](Self::sign_and_send)
         /// on-chain requests without paying for gas costs.
         ///
-        /// See [`.pay_for_gas()`](Self::pay_for_gas) for more info.
+        /// **NOTE**: this method does **NOT** automatically set [`.pay_for_gas(false)`](Self::pay_for_gas):
+        /// previously enabled gas payments MAY still result into signed requests submitted as
+        /// external calls and incur gas costs on [real account ID](Self::real_account_id).
         #[must_use]
         #[inline]
         pub fn with_relayer<R>(mut self, relayer: R) -> Self
@@ -686,10 +678,9 @@ const _: () = {
 
         /// Remove the [configured relayer](Self::with_relayer), if any.
         ///
-        /// Without a relayer, [`.sign_and_send()`](Self::sign_and_send) requires a
-        /// [client](Self::with_client) and sends requests as External Contract Calls.
-        ///
-        /// See [`.pay_for_gas()`](Self::pay_for_gas) for more info.
+        /// Without a relayer, [`.sign_and_send()`](Self::sign_and_send) requires
+        /// [`.pay_for_gas(true)`](Self::pay_for_gas) and a [client](Self::with_client) to send
+        /// signed requests as External Contract Calls.
         #[must_use]
         #[inline]
         pub fn without_relayer(mut self) -> Self {
@@ -817,7 +808,7 @@ const _: () = {
         pub async fn sign_and_send(&self, request: impl Into<Request>) -> Result<SendTxResponse> {
             assert!(
                 self.relayer.is_some() || self.pays_for_gas(),
-                "a relayer is required when gas payment is disabled",
+                "A relayer is required when gas payment is disabled",
             );
 
             let signed = self.sign(request).await?;

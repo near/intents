@@ -115,7 +115,7 @@ async fn external(
     const RECEIVER_ID: &AccountIdRef =
         AccountIdRef::new_or_panic("0u0000000000000000000000000000000000000000000000000000");
 
-    let wallet = wallet.without_relayer();
+    let wallet = wallet.without_relayer().pay_for_gas(true);
     // fund wallet first
     near.transaction(&wallet)
         .add_action(Action::transfer(NearToken::from_near(2)))
