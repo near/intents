@@ -12,11 +12,10 @@ readme = "../../README.md"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-defuse-crypto = { workspace = true, features = ["borsh"] }
-defuse-wallet = { workspace = true, features = ["borsh", "digest", "serde"] }
-defuse-webauthn = { workspace = true, features = ["borsh"] }
-
 borsh = { workspace = true, features = ["derive"] }
+defuse-crypto = { workspace = true, features = ["borsh"] }
+defuse-wallet = { workspace = true, features = ["borsh", "digest"] }
+defuse-webauthn = { workspace = true, features = ["borsh"] }
 
 arbitrary = { workspace = true, features = ["derive"], optional = true }
 defuse-wallet-sdk = { workspace = true, default-features = false, optional = true }

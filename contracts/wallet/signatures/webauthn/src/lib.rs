@@ -5,12 +5,12 @@ pub mod mock;
 #[cfg(feature = "p256")]
 pub mod p256;
 
-use borsh::{BorshDeserialize, BorshSerialize};
 pub use defuse_crypto as crypto;
 pub use defuse_webauthn as webauthn;
 
 use core::marker::PhantomData;
 
+use borsh::{BorshDeserialize, BorshSerialize};
 use defuse_crypto::Curve;
 use defuse_wallet::{RequestMessage, SignatureSchema, offchain::OffchainMessage};
 use defuse_webauthn::{Algorithm, UserVerification, Webauthn, WebauthnAssertion};

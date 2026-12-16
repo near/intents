@@ -44,13 +44,20 @@ pub struct RequestMessage {
     /// [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed) and executed as a part of
     /// another transaction.
     ///
-    /// If _set_, then this request MAY also be executed as an
+    /// If _set_, then this request MAY **also** be executed as an
     /// [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md)
     /// via [`__external_call()`](crate::contract::WalletImpl::__external_call) method,
     /// in which case the wallet's account will incur gas costs for the whole transaction.
     ///
-    /// Note that the exact NEAR
-    /// TODO
+    /// # Gas price
+    ///
+    /// There is no explicit maximum for gas price, but it's still implicitly limited by
+    /// [`created_at`](field@Self::created_at) and [`timeout`](field@Self::timeout) fields:
+    /// given a fixed block time, a signer can check the current gas price at the time of signing
+    /// and estimate a maximum gas price for block at `created_at + timeout` according to the
+    /// [formula](https://docs.near.org/protocol/transactions/gas#gas-price) assuming that each
+    /// block is full. Regular transactions authorized by access keys cap the gas price implicitly
+    /// in a similar way using `recent_block_hash` field.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "::core::ops::Not::not")
@@ -62,7 +69,7 @@ pub struct RequestMessage {
     /// MUST be equal to `chain_id` of the network.
     pub chain_id: ChainId,
 
-    /// Signer id.
+    /// Signer ID.
     ///
     /// MUST be equal to the `AccountId` of the wallet-contract instance
     /// executing this request.
@@ -87,7 +94,7 @@ pub struct RequestMessage {
     /// usage and, hopefully, fit into ZBA limits.
     pub nonce: u32,
 
-    /// Timestamp when this request was created (in RFC-3339 format).
+    /// UNIX timestamp when this request was created (in RFC-3339 format).
     ///
     /// # Optimal lag
     ///
