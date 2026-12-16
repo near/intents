@@ -26,7 +26,6 @@ members = [
   "crates/kdf",
   "crates/map-utils",
   "crates/num-utils",
-  "crates/rand-compat",
   "crates/serde-utils",
 
   "crates/mpc/ckd",
@@ -96,7 +95,6 @@ defuse-kdf = { path = "crates/kdf", default-features = false }
 
 defuse-map-utils.path = "crates/map-utils"
 defuse-num-utils.path = "crates/num-utils"
-defuse-rand-compat.path = "crates/rand-compat"
 defuse-serde-utils.path = "crates/serde-utils"
 
 defuse-mpc-ckd = { path = "crates/mpc/ckd", default-features = false }
@@ -154,7 +152,7 @@ array-util = "1"
 async-trait = "0.1.91"
 base64 = "0.22.1"
 bitflags = "2.13"
-blstrs = "0.7.1"
+blstrs = "0.8.0"
 bnum = "0.13"
 borsh = "1.9.0"
 bs58 = "0.5.1"
@@ -177,13 +175,14 @@ itertools = "0.14"
 k256 = { version = "0.14.0", default-features = false }
 num-traits = "0.2.19"
 p256 = { version = "0.14.0", default-features = false }
-pairing = "0.23"
+pairing = "0.24"
 proptest = "1.5"
 rand = "0.10.2"
 rand_core = "0.10.1"
 ripemd = "0.2"
 rstest = "0.26"
 schemars = { version = "0.8", default-features = false }
+secrecy = { version = "0.10.3", default-features = false }
 serde = "1"
 serde_json = "1"
 serde_with = "3.21"

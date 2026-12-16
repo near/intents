@@ -4,6 +4,8 @@ use defuse_serde_utils::hex::AsHex;
 use near_account_id::AccountId;
 use near_sdk::ext_contract;
 
+use crate::CodeMetadata;
+
 /// Outlayer application
 #[ext_contract(ext_outlayer_app)]
 pub trait OutlayerApp {
@@ -33,6 +35,9 @@ pub trait OutlayerApp {
 
     /// Returns the URL where the code binary can be fetched from.
     fn oa_code_url(&self) -> String;
+
+    /// Returns the code URL and approved SHA-256 hash from the same contract state.
+    fn oa_code_metadata(&self) -> CodeMetadata;
 }
 
 #[cfg(feature = "_contract")]
@@ -99,6 +104,13 @@ const _: () = {
         /// Returns the URL where the code binary can be fetched from.
         fn oa_code_url(&self) -> String {
             self.0.code_url.as_ref().to_owned()
+        }
+
+        fn oa_code_metadata(&self) -> CodeMetadata {
+            CodeMetadata {
+                code_hash: self.0.code_hash,
+                code_url: self.oa_code_url(),
+            }
         }
     }
 
