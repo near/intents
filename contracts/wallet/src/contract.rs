@@ -34,6 +34,7 @@ pub type Result<T, E = Error> = ::core::result::Result<T, E>;
 /// * [`ext_wallet`] to construct typed cross-contract calls (i.e. promises)
 ///   to wallet contracts from third-party contracts (e.g. extensions)
 /// * [crate documentation](crate) for an overview of Wallet Contracts
+// TODO: split in separate simple traits?
 #[ext_contract(ext_wallet)]
 pub trait Wallet {
     /// Execute a signed request message.

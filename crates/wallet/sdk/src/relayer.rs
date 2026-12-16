@@ -89,6 +89,15 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
         if request.signed.msg.chain_id != self.near().chain_id() {
             return Err(Error::Validation("invalid chain_id".to_string()));
         }
+        if Timestamp::now()
+            < request
+                .signed
+                .msg
+                .created_at
+                .saturating_sub_unsigned(BLOCKCHAIN_LAG)
+        {
+            return Err(Error::Validation("from the future".to_string()));
+        }
 
         if request.signed.msg.request.estimate_gas() > MAX_GAS {
             return Err(Error::Validation("gas limit exceeded".to_string()));

@@ -192,7 +192,7 @@ impl RequestMessage {
 
         let mut hasher = IoWrapper(Sha3_256::new_with_prefix(Self::DOMAIN_SEPARATOR));
         // serialize directly to hasher
-        ::borsh::to_writer(&mut hasher, self).expect("borsh: failed to serialize");
+        ::borsh::to_writer(&mut hasher, self).expect("borsh: failed to serialize"); // TODO: no panic?
 
         hasher.0.finalize().into()
     }
