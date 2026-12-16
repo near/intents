@@ -17,7 +17,7 @@ use near_kit::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{BLOCKCHAIN_LAG, SignedRequest, client::WalletContract};
+use crate::{BLOCKCHAIN_LAG, SignedRequest, Timestamp, client::WalletContract};
 
 /// Request for [relaying](WalletRelayer) messages
 /// to [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed)
@@ -114,10 +114,11 @@ impl<W: WaitLevel> WalletRelayer for SigningNear<W> {
             request
                 .signed
                 .msg
-                .duration_left()
-                .ok_or_else(|| Error::InvalidTx(InvalidTxError::Expired.into()))?
+                .deadline()
                 // add more buffer for short-living requests
-                .saturating_add(BLOCKCHAIN_LAG),
+                .saturating_add_unsigned(BLOCKCHAIN_LAG)
+                .duration_since(Timestamp::now())
+                .map_err(|_elapsed| Error::InvalidTx(InvalidTxError::Expired.into()))?,
             tx.wait_until::<Included>(),
         )
         .await

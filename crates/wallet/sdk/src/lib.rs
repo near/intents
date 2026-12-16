@@ -644,7 +644,7 @@ const _: () = {
     use defuse_wallet::actions::NearAction;
     use near_kit::{
         Error as KitError, Near, TxSender,
-        protocol::{Action, ExternalCall},
+        protocol::{Action, ExternalCall, InvalidTxError},
         rpc::{
             AccountState, BlockReference, ExecutionStatus, Finality, RpcError, SendTxResponse,
             TxExecutionStatus,
@@ -828,26 +828,45 @@ const _: () = {
                     req = req.state_init(state_init.clone());
                 }
 
-                relayer.relay_wallet_msg(req).await.context("relayer")
-            } else {
-                let mut call = ExternalCall::new(
-                    &signed.msg.signer_id, // real account ID
-                    borsh::to_vec(&signed).expect("borsh serialization failed"),
-                );
-                if let Some(state_init) = self.state_init() {
-                    call = call.with_state_init(state_init.clone());
-                }
+                return relayer.relay_wallet_msg(req).await.context("relayer");
+            }
 
+            self.send_external_call(&signed)
+                .await
+                .context("external call")
+        }
+
+        async fn send_external_call(
+            &self,
+            signed: &SignedRequest,
+        ) -> Result<SendTxResponse, KitError> {
+            let mut call = ExternalCall::new(
+                &signed.msg.signer_id, // real account ID
+                borsh::to_vec(signed).expect("borsh serialization failed"),
+            );
+            if let Some(state_init) = self.state_init() {
+                call = call.with_state_init(state_init.clone());
+            }
+
+            let resp = tokio::time::timeout(
+                signed
+                    .msg
+                    .deadline()
+                    .saturating_add_unsigned(BLOCKCHAIN_LAG)
+                    .duration_since(Timestamp::now())
+                    .map_err(|_elapsed| KitError::InvalidTx(InvalidTxError::Expired.into()))?,
                 self.client()
                     .rpc()
-                    .send_external_call(&call, TxExecutionStatus::Included)
-                    .await
-                    .map_err(Into::<KitError>::into)
-                    .and_then(|resp| {
-                        Included::convert(resp, call.contract_id()).map_err(Into::into)
-                    })
-                    .context("RPC: send external call")
-            }
+                    .send_external_call(&call, TxExecutionStatus::Included),
+            )
+            .await
+            .map_err(|_elapsed| RpcError::Timeout {
+                message: "request timeout exceeded while waiting for RPC response".to_string(),
+                transaction_hash: None,
+                cause: None,
+            })??;
+
+            Included::convert(resp, call.contract_id()).map_err(Into::into)
         }
 
         /// Create a new MPC signer for curve with given domain that can sign
