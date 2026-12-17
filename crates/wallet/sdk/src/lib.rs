@@ -69,7 +69,7 @@ impl WalletBuilder {
         self
     }
 
-    /// Set a custom [`timeout`](State::timeout) (i.e. maximum validity for each nonce) instead
+    /// Set a custom [`timeout`](State::with_timeout) (i.e. maximum validity for each nonce) instead
     /// of the [default](`DEFAULT_TIMEOUT`) one.
     ///
     /// NOTE: the longer the timeout, the more storage usage in highload environments.

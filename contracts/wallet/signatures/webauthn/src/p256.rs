@@ -14,8 +14,8 @@ mod tests {
 
     use defuse_crypto::p256::p256::{ecdsa::SigningKey, elliptic_curve::Generate};
     use defuse_wallet::{
-        AccountId, DEFAULT_TIMEOUT, Gas, NearPromise, NearToken, Request, RequestMessage,
-        SignatureSchema, Timestamp, actions::FunctionCall,
+        AccountId, Commitment, DEFAULT_TIMEOUT, Gas, NearPromise, NearToken, Request,
+        RequestMessage, SignatureSchema, Timestamp, actions::FunctionCall,
     };
     use defuse_wallet_sdk::{MAINNET, WalletSigner};
     use defuse_webauthn::IgnoreUserVerification;
@@ -29,7 +29,7 @@ mod tests {
 
     #[rstest]
     #[case(
-        hex!("02c0cad83d84b6bf228366971ddcb1738b9af862c64446a9feea85964743a5b390"),
+        hex!("7152292b6316c265a6aea73f947129a3265bff228336ff3abea04bff59f416b0"),
         RequestMessage {
             pay_for_gas: false,
             chain_id: "mainnet".to_string(),
@@ -56,19 +56,21 @@ mod tests {
             "4d434256624e364f4869467965435f395a3355222c226f726967696e223a2268"
             "7474703a2f2f6c6f63616c686f73743a35313733222c2263726f73734f726967"
             "696e223a66616c73657d"
+            // public_key
+            "02c0cad83d84b6bf228366971ddcb1738b9af862c64446a9feea85964743a5b390"
             // P-256 signature (r || s)
             "47b3d7f1b7a1c4515f6bc87f78ca1749781c8ffa72ce550316898df1803ed50d"
             "1230531a1b805b28925e4005898e7e7c64003c01c7664433ef22a15949c05f58"
         )
     )]
     fn verify_ok(
-        #[case] public_key: impl Into<P256CompressedPublicKey>,
+        #[case] commitment: impl Into<Commitment>,
         #[case] msg: RequestMessage,
         #[case] proof: &[u8],
     ) {
         assert!(
             WalletWebauthn::<P256, IgnoreUserVerification>::verify_request_msg(
-                &public_key.into(),
+                &commitment.into(),
                 &msg,
                 proof,
             ),
@@ -78,7 +80,7 @@ mod tests {
 
     #[tokio::test]
     async fn sign_verify_ok() {
-        type SS = WalletWebauthn<P256, IgnoreUserVerification>;
+        type S = WalletWebauthn<P256, IgnoreUserVerification>;
 
         let signer = MockWalletWebauthnSigner::new(SigningKey::generate_from_rng(&mut rng()));
 
@@ -92,12 +94,12 @@ mod tests {
             request: Request::new(),
         };
 
-        let proof = WalletSigner::<SS>::sign_request_msg(&signer, &msg)
+        let proof = WalletSigner::<S>::sign_request_msg(&signer, &msg)
             .await
             .unwrap();
 
         assert!(
-            SS::verify_request_msg(&WalletSigner::<SS>::public_key(&signer), &msg, &proof),
+            S::verify_request_msg(&WalletSigner::<S>::commitment(&signer), &msg, &proof),
             "signer produced invalid signature"
         );
     }

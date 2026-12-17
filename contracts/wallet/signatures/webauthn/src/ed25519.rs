@@ -22,7 +22,7 @@ mod tests {
 
     #[tokio::test]
     async fn sign_verify_ok() {
-        type SS = WalletWebauthn<Ed25519, IgnoreUserVerification>;
+        type S = WalletWebauthn<Ed25519, IgnoreUserVerification>;
 
         let signer = MockWalletWebauthnSigner::new(ed25519_dalek::SigningKey::generate(&mut rng()));
 
@@ -36,12 +36,12 @@ mod tests {
             request: Request::new(),
         };
 
-        let proof = WalletSigner::<SS>::sign_request_msg(&signer, &msg)
+        let proof = WalletSigner::<S>::sign_request_msg(&signer, &msg)
             .await
             .unwrap();
 
         assert!(
-            SS::verify_request_msg(&WalletSigner::<SS>::public_key(&signer), &msg, &proof),
+            S::verify_request_msg(&WalletSigner::<S>::commitment(&signer), &msg, &proof),
             "signer produced invalid signature"
         );
     }

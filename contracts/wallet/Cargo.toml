@@ -24,7 +24,6 @@ cfg_eval = { workspace = true, optional = true }
 defuse-borsh-utils = { workspace = true, optional = true }
 digest-io = { workspace = true, optional = true }
 hex-literal = { workspace = true, optional = true }
-impl-tools = { workspace = true, optional = true }
 near-digest = { workspace = true, features = ["sha3"], optional = true }
 near-sdk = { workspace = true, features = ["universal-accounts"], optional = true }
 schemars = { workspace = true, features = ["derive"], optional = true }
@@ -98,7 +97,6 @@ serde = [
 near-contract = [
   "borsh",
   "defuse-near-promise/near-contract",
-  "dep:impl-tools",
   "dep:near-sdk",
   "digest",
   "json",

@@ -30,7 +30,7 @@ use crate::{Ed25519Proof, WalletEd25519};
 /// let signed = wallet.sign(Request::new()).await?;
 ///
 /// assert!(
-///     WalletEd25519::verify_request_msg(&signer.public_key(), &signed.msg, &signed.proof),
+///     WalletEd25519::verify_request_msg(&signer.commitment(), &signed.msg, &signed.proof),
 ///     "signer produced invalid signature",
 /// );
 /// # Ok::<_, Box<dyn core::error::Error>>(()) }).unwrap();

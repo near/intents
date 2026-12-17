@@ -16,8 +16,8 @@ borsh = { workspace = true, features = ["derive"] }
 defuse-crypto = { workspace = true, features = ["borsh"] }
 defuse-wallet = { workspace = true, features = ["borsh", "digest"] }
 defuse-webauthn = { workspace = true, features = ["borsh"] }
+near-digest = { workspace = true, features = ["sha3"] }
 
-arbitrary = { workspace = true, features = ["derive"], optional = true }
 defuse-wallet-sdk = { workspace = true, default-features = false, optional = true }
 impl-tools = { workspace = true, optional = true }
 
@@ -26,11 +26,6 @@ ed25519 = ["defuse-crypto/ed25519", "defuse-webauthn/ed25519"]
 p256 = ["defuse-crypto/p256", "defuse-webauthn/p256"]
 
 abi = ["borsh-schema", "defuse-crypto/abi", "defuse-webauthn/abi"]
-arbitrary = [
-  "defuse-crypto/arbitrary",
-  "defuse-webauthn/arbitrary",
-  "dep:arbitrary",
-]
 borsh-schema = [
   "borsh/unstable__schema",
   "defuse-crypto/borsh-schema",

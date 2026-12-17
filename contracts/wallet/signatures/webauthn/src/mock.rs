@@ -1,9 +1,9 @@
-use borsh::BorshSerialize;
 use defuse_crypto::{Curve, Signer};
-use defuse_wallet::{RequestMessage, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, RequestMessage, offchain::OffchainMessage};
 use defuse_wallet_sdk::{Proof, WalletSigner};
 use defuse_webauthn::{UserVerification, mock::MockWebauthnSigner};
 use impl_tools::autoimpl;
+use near_digest::sha3::Sha3_256;
 
 use crate::{WalletWebauthn, WalletWebauthnAlgorithm, WalletWebauthnProof};
 
@@ -33,13 +33,15 @@ where
 
     async fn sign_hash(&self, hash: &[u8; 32]) -> Result<Proof, S::Error>
     where
-        A::Signature: BorshSerialize + From<<A::Curve as Curve>::Signature>,
+        A::PublicKey: From<<A::Curve as Curve>::PublicKey>,
+        A::Signature: From<<A::Curve as Curve>::Signature>,
     {
         let (assertion, signature) = self.0.sign(hash).await?;
 
-        Ok(borsh::to_vec(&WalletWebauthnProof::<A::Signature> {
-            signature: signature.into(),
+        Ok(borsh::to_vec(&WalletWebauthnProof::<A> {
             assertion,
+            public_key: self.0.signer().public_key().into(),
+            signature: signature.into(),
         })
         .expect("JSON: failed to serialize"))
     }
@@ -50,16 +52,15 @@ where
     A: WalletWebauthnAlgorithm,
     UV: UserVerification,
     A::PublicKey: From<<A::Curve as Curve>::PublicKey>,
-    A::Signature: BorshSerialize + From<<A::Curve as Curve>::Signature>,
-    <A::Curve as Curve>::Signature: TryFrom<A::Signature>,
-    for<'a> <A::Curve as Curve>::PublicKey: TryFrom<&'a A::PublicKey>,
+    A::Signature: From<<A::Curve as Curve>::Signature>,
     S: Signer<A::Curve>,
 {
     type Error = S::Error;
 
     #[inline]
-    fn public_key(&self) -> A::PublicKey {
-        self.signer().public_key().into()
+    fn commitment(&self) -> Commitment {
+        Commitment::digest_borsh::<Sha3_256>(A::PublicKey::from(self.signer().public_key()))
+            .expect("borsh: failed to serialize")
     }
 
     async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {

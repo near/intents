@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use defuse_wallet::{Request, Timestamp};
+use defuse_wallet::{Commitment, Request, Timestamp};
 use near_kit::{AccountId, AccountIdRef, NearToken};
 
 use crate::SignedRequest;
@@ -23,8 +23,8 @@ pub trait WalletContract {
     /// See [`w_is_signature_allowed()`](defuse_wallet::contract::Wallet::w_is_signature_allowed) method.
     fn w_is_signature_allowed(&self) -> bool;
 
-    /// See [`w_public_key()`](defuse_wallet::contract::Wallet::w_public_key) method.
-    fn w_public_key(&self) -> String;
+    /// See [`w_commitment()`](defuse_wallet::contract::Wallet::w_commitment) method.
+    fn w_commitment(&self) -> Commitment;
 
     /// See [`w_is_extension_enabled()`](defuse_wallet::contract::Wallet::w_is_extension_enabled) method.
     fn w_is_extension_enabled(&self, account_id: &AccountIdRef) -> bool;

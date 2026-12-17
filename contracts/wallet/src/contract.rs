@@ -435,7 +435,7 @@ impl<S: SignatureSchema> From<State> for WalletImpl<S> {
 ///
 /// ```rust
 /// # use core::fmt::{self, Display};
-/// use defuse_wallet::{RequestMessage, SignatureSchema, wallet, offchain::OffchainMessage};
+/// use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, wallet, offchain::OffchainMessage};
 /// use near_sdk::near;
 ///
 /// // Define the contract struct and impl
@@ -455,34 +455,20 @@ impl<S: SignatureSchema> From<State> for WalletImpl<S> {
 /// /// Signature schema used by the wallet contract variant.
 /// pub struct MySchema;
 /// impl SignatureSchema for MySchema {
-///     /// Public key stored in the contract's state.
-///     type PublicKey = MyPublicKey;
-///
-///    /// Verify given proof over the request message in respect to the public
-///    /// key and return whether verification passed.
+///    /// Verify given proof over the request message in respect to the commitment
+///    /// and return whether verification passed.
 ///    ///
 ///    /// Used by the `w_execute_signed(msg, proof)` contract method.
-///     fn verify_request_msg(public_key: &Self::PublicKey, msg: &RequestMessage, proof: &[u8]) -> bool {
-///         todo!("verify signature over `msg` against the public key")
+///     fn verify_request_msg(commitment: &Commitment, msg: &RequestMessage, proof: &[u8]) -> bool {
+///         todo!("verify signature over `msg` against the commitment")
 ///     }
 ///
-///    /// Verify given proof over the NEP-641 offchain message in respect to the public key
+///    /// Verify given proof over the NEP-641 offchain message in respect to the commitment
 ///    /// and return whether verification passed.
 ///    ///
 ///    /// Used by the `w_resolve_auth(path, authorization)` contract method.
-///     fn verify_offchain_msg(public_key: &Self::PublicKey, msg: &OffchainMessage, proof: &[u8]) -> bool {
-///         todo!("verify signature over `msg` against the public key")
-///     }
-/// }
-///
-/// // Public key is stored in the contract's state.
-/// #[near(serializers = [borsh])]
-/// pub struct MyPublicKey([u8; 64]);
-///
-/// // `Display` is needed for `w_public_key()` contract method.
-/// impl Display for MyPublicKey {
-///     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-///         write!(f, "<CURVE>:{}", bs58::encode(&self.0).into_string())
+///     fn verify_offchain_msg(commitment: &Commitment, msg: &OffchainMessage, proof: &[u8]) -> bool {
+///         todo!("verify signature over `msg` against the commitment")
 ///     }
 /// }
 /// ```
@@ -501,6 +487,7 @@ macro_rules! wallet {
             contract_metadata(
                 standard(standard = "wallet", version = "1.0.0"),
                 standard(standard = "nep641", version = "1.0.0"),
+                standard(standard = "nep667", version = "1.0.0"),
                 $($metadata),+
             )
         )]

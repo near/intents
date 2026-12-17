@@ -13,23 +13,13 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 defuse-wallet.workspace = true
-thiserror.workspace = true
 
-arbitrary = { workspace = true, features = ["derive"], optional = true }
-borsh = { workspace = true, features = ["derive"], optional = true }
 near-sdk = { workspace = true, optional = true }
-schemars = { workspace = true, features = ["derive"], optional = true }
-serde = { workspace = true, features = ["derive"], optional = true }
 
 [features]
-abi = ["borsh-schema", "defuse-wallet/abi", "near-sdk?/abi", "schemars-v0_8"]
-arbitrary = ["defuse-wallet/arbitrary", "dep:arbitrary"]
-borsh = ["defuse-wallet/borsh", "dep:borsh"]
-borsh-schema = ["borsh", "borsh/unstable__schema", "defuse-wallet/borsh-schema"]
-serde = ["defuse-wallet/serde", "dep:serde"]
-schemars-v0_8 = ["defuse-wallet/schemars-v0_8", "dep:schemars", "serde"]
+abi = ["defuse-wallet/abi", "near-sdk?/abi"]
 
-contract = ["borsh", "defuse-wallet/near-contract", "dep:near-sdk", "serde"]
+contract = ["defuse-wallet/near-contract", "dep:near-sdk"]
 
 [dev-dependencies]
 defuse-wallet-no-sign = { path = ".", features = ["abi", "contract"] }
