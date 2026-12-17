@@ -1,7 +1,7 @@
-use defuse_wallet::{State, contract::Error, wallet};
+use defuse_wallet::{Commitment, State, contract::Error, wallet};
 use near_sdk::{FunctionError, env, near};
 
-use crate::{NoPublicKey, NoSign};
+use crate::NoSign;
 
 wallet! {
     #[wallet(
@@ -36,9 +36,9 @@ impl Contract {
             Error::InsufficientDeposit.panic();
         }
 
-        let mut s = State::new(NoPublicKey)
+        let mut s = State::new(Commitment::default())
             // Add self as the only extension
-            .extensions([env::current_account_id()]);
+            .with_extensions([env::current_account_id()]);
 
         // Disable signature verification completely,
         // so that accidently removing self from extensions

@@ -5,12 +5,14 @@ mod signer;
 #[cfg(feature = "signer")]
 pub use self::signer::*;
 
+use borsh::{BorshDeserialize, BorshSerialize};
 pub use defuse_crypto as crypto;
 use defuse_crypto::{
     Curve,
     ed25519::{Ed25519, Ed25519PublicKey, Ed25519Signature},
 };
-use defuse_wallet::{RequestMessage, SignatureSchema, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, offchain::OffchainMessage};
+use near_digest::sha3::Sha3_256;
 
 // TODO: CurveSchema<C>, store only public key hash?
 /// Simple [`Ed25519`] wallet [signature schema](SignatureSchema)
@@ -19,38 +21,37 @@ pub struct WalletEd25519;
 
 impl WalletEd25519 {
     #[inline]
-    fn verify_hash(public_key: &Ed25519PublicKey, hash: &[u8; 32], proof: &[u8]) -> bool {
-        let Ok(signature) = Ed25519Signature::try_from(proof) else {
+    fn verify_hash(commitment: &Commitment, hash: &[u8; 32], proof: &[u8]) -> bool {
+        let Ok(proof) = borsh::from_slice::<Ed25519Proof>(proof) else {
             return false;
         };
-        let Ok(public_key) = <Ed25519 as Curve>::PublicKey::try_from(public_key) else {
+        if Commitment::digest::<Sha3_256>(&proof.public_key) != *commitment {
+            return false;
+        }
+        let Ok(public_key) = <Ed25519 as Curve>::PublicKey::try_from(proof.public_key) else {
             return false;
         };
 
-        Ed25519::verify(&public_key, hash, &signature.into())
+        Ed25519::verify(&public_key, hash, &proof.signature.into())
     }
 }
 
 impl SignatureSchema for WalletEd25519 {
-    type PublicKey = Ed25519PublicKey;
-
     #[inline]
-    fn verify_request_msg(
-        public_key: &Self::PublicKey,
-        msg: &RequestMessage,
-        proof: &[u8],
-    ) -> bool {
-        Self::verify_hash(public_key, &msg.hash(), proof)
+    fn verify_request_msg(commitment: &Commitment, msg: &RequestMessage, proof: &[u8]) -> bool {
+        Self::verify_hash(commitment, &msg.hash(), proof)
     }
 
     #[inline]
-    fn verify_offchain_msg(
-        public_key: &Self::PublicKey,
-        msg: &OffchainMessage,
-        proof: &[u8],
-    ) -> bool {
-        Self::verify_hash(public_key, &msg.hash(), proof)
+    fn verify_offchain_msg(commitment: &Commitment, msg: &OffchainMessage, proof: &[u8]) -> bool {
+        Self::verify_hash(commitment, &msg.hash(), proof)
     }
+}
+
+#[derive(Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+pub struct Ed25519Proof {
+    pub public_key: Ed25519PublicKey,
+    pub signature: Ed25519Signature,
 }
 
 #[cfg(test)]
@@ -67,7 +68,7 @@ mod tests {
 
     #[rstest]
     #[case(
-        hex!("42be545513aacf13e895cae91e4ecd04498d7e9556795855c8787dbdccf55e9c"),
+        hex!("9514c0697aaeac58d9dc5470575c1b4dac49ef2ec9855a0e31a82524a59e31bb"),
         RequestMessage {
             pay_for_gas: false,
             chain_id: "mainnet".to_string(),
@@ -94,15 +95,20 @@ mod tests {
                         )
                 ]),
         },
-        hex!("3dedecfbde9e59cebdc7f9bcca1de1fd52bcc2fa0512ea41d7f12e430bbf2dc58b70c5fc8ceeadd21d70540172b977b1f631776102ea79f858cc039c6ef0870e")
+        hex!(
+            // public key
+            "42be545513aacf13e895cae91e4ecd04498d7e9556795855c8787dbdccf55e9c"
+            // signature
+            "3dedecfbde9e59cebdc7f9bcca1de1fd52bcc2fa0512ea41d7f12e430bbf2dc58b70c5fc8ceeadd21d70540172b977b1f631776102ea79f858cc039c6ef0870e"
+        )
     )]
     fn verify_ok(
-        #[case] public_key: impl Into<Ed25519PublicKey>,
+        #[case] commitment: impl Into<Commitment>,
         #[case] msg: RequestMessage,
-        #[case] proof: impl Into<Ed25519Signature>,
+        #[case] proof: impl AsRef<[u8]>,
     ) {
         assert!(
-            WalletEd25519::verify_request_msg(&public_key.into(), &msg, &proof.into().0),
+            WalletEd25519::verify_request_msg(&commitment.into(), &msg, proof.as_ref()),
             "signature is invalid"
         );
     }

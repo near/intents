@@ -1,9 +1,8 @@
-use core::time::Duration;
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, time::Duration};
 
 use near_account_id::{AccountId, AccountIdRef};
 
-use crate::{DEFAULT_TIMEOUT, Nonces};
+use crate::{Commitment, DEFAULT_TIMEOUT, Nonces};
 
 /// Storage key for [`State`].
 ///
@@ -21,7 +20,7 @@ pub const DEFAULT_SUBWALLET_ID: u32 = 0;
     cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
 )]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct State<PubKey> {
+pub struct State {
     /// Whether authentication by signature is allowed.
     pub signature_enabled: bool,
 
@@ -29,9 +28,9 @@ pub struct State<PubKey> {
     /// wallet-contracts.
     pub subwallet_id: u32,
 
-    /// Public key of the signer (depends on the signature schema being
-    /// being used by the implementation)
-    pub public_key: PubKey,
+    /// Commitment to the public key of the signer, to be verified by
+    /// [`SignatureSchema`](crate::SignatureSchema)
+    pub commitment: Commitment,
 
     /// Set of used timeout-based nonces.
     pub nonces: Nonces,
@@ -40,15 +39,15 @@ pub struct State<PubKey> {
     pub extensions: BTreeSet<AccountId>,
 }
 
-impl<PubKey> State<PubKey> {
+impl State {
     /// Create a default state with given public key.
     #[must_use]
     #[inline]
-    pub const fn new(public_key: PubKey) -> Self {
+    pub const fn new(commitment: Commitment) -> Self {
         Self {
             signature_enabled: true,
             subwallet_id: DEFAULT_SUBWALLET_ID,
-            public_key,
+            commitment,
             nonces: Nonces::new(DEFAULT_TIMEOUT),
             extensions: BTreeSet::new(),
         }
@@ -59,7 +58,7 @@ impl<PubKey> State<PubKey> {
     /// from a single public key.
     #[must_use]
     #[inline]
-    pub const fn subwallet_id(mut self, subwallet_id: u32) -> Self {
+    pub const fn with_subwallet_id(mut self, subwallet_id: u32) -> Self {
         self.subwallet_id = subwallet_id;
         self
     }
@@ -89,7 +88,7 @@ impl<PubKey> State<PubKey> {
     /// ever exceed ZBA limits.
     #[must_use]
     #[inline]
-    pub fn timeout(mut self, timeout: Duration) -> Self {
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.nonces = Nonces::new(timeout);
         self
     }
@@ -97,7 +96,7 @@ impl<PubKey> State<PubKey> {
     /// Enable extensions with given `account_ids`.
     #[must_use]
     #[inline]
-    pub fn extensions(
+    pub fn with_extensions(
         mut self,
         account_ids: impl IntoIterator<Item = impl Into<AccountId>>,
     ) -> Self {
@@ -125,10 +124,7 @@ impl<PubKey> State<PubKey> {
     /// See [NEP-655](https://github.com/near/NEPs/blob/master/neps/nep-0655.md) for more info
     #[cfg(feature = "borsh")]
     #[inline]
-    pub fn as_storage(&self) -> ::std::collections::BTreeMap<Vec<u8>, Vec<u8>>
-    where
-        PubKey: ::borsh::BorshSerialize,
-    {
+    pub fn as_storage(&self) -> ::std::collections::BTreeMap<Vec<u8>, Vec<u8>> {
         [(
             STATE_KEY.to_vec(),
             borsh::to_vec(self).unwrap_or_else(|_| unreachable!()),

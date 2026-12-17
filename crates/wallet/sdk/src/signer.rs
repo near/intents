@@ -6,7 +6,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use defuse_wallet::{RequestMessage, SignatureSchema, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, offchain::OffchainMessage};
 use impl_tools::autoimpl;
 
 /// A proof for [`w_execute_signed(msg, proof)`](defuse_wallet::contract::Wallet::w_execute_signed)
@@ -23,7 +23,7 @@ pub trait WalletSigner<S: SignatureSchema>: Sync {
     type Error: Debug + Display;
 
     /// Returns public key of the signer.
-    fn public_key(&self) -> S::PublicKey;
+    fn commitment(&self) -> Commitment;
 
     /// Sign [`RequestMessage`] according to [`SignatureSchema`] and return a proof ready to be
     /// submitted to [`w_execute_signed(msg, proof)`](defuse_wallet::contract::Wallet::w_execute_signed)

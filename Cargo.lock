@@ -1828,6 +1828,7 @@ dependencies = [
  "defuse-nep641",
  "defuse-time",
  "defuse-wallet",
+ "derive_more",
  "digest-io",
  "hex-literal",
  "impl-tools 0.13.0",
@@ -1846,12 +1847,14 @@ dependencies = [
 name = "defuse-wallet-ed25519"
 version = "0.1.0"
 dependencies = [
+ "borsh",
  "defuse-crypto",
  "defuse-wallet",
  "defuse-wallet-ed25519",
  "defuse-wallet-sdk",
  "derive_more",
  "hex-literal",
+ "near-digest",
  "near-sdk",
  "rand 0.10.3",
  "rstest",

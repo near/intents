@@ -1,10 +1,12 @@
 use defuse_crypto::{
     Signer,
-    ed25519::{Ed25519, Ed25519PublicKey, Ed25519Signature, ed25519_dalek},
+    ed25519::{Ed25519, Ed25519PublicKey, ed25519_dalek},
 };
+use defuse_wallet::Commitment;
 use defuse_wallet_sdk::{Proof, RequestMessage, WalletSigner};
+use near_digest::sha3::Sha3_256;
 
-use crate::WalletEd25519;
+use crate::{Ed25519Proof, WalletEd25519};
 
 /// Signer wrapper for [`WalletEd25519`] signature schema.
 ///
@@ -41,11 +43,11 @@ where
     S: Signer<Ed25519>,
 {
     async fn sign_hash(&self, hash: &[u8; 32]) -> Result<Proof, S::Error> {
-        self.0
-            .sign(hash)
-            .await
-            .map(Ed25519Signature::from)
-            .map(Into::into)
+        Ok(borsh::to_vec(&Ed25519Proof {
+            public_key: self.0.public_key().into(),
+            signature: self.0.sign(hash).await?.into(),
+        })
+        .expect("borsh: failed to serialize"))
     }
 }
 
@@ -56,8 +58,9 @@ where
     type Error = S::Error;
 
     #[inline]
-    fn public_key(&self) -> Ed25519PublicKey {
-        self.0.public_key().into()
+    fn commitment(&self) -> Commitment {
+        let pk = Ed25519PublicKey::from(self.0.public_key());
+        Commitment::digest::<Sha3_256>(pk)
     }
 
     async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
@@ -76,8 +79,8 @@ impl WalletSigner<WalletEd25519> for ed25519_dalek::SigningKey {
     type Error = <Self as Signer<Ed25519>>::Error;
 
     #[inline]
-    fn public_key(&self) -> Ed25519PublicKey {
-        WalletEd25519Signer(self).public_key()
+    fn commitment(&self) -> Commitment {
+        WalletEd25519Signer(self).commitment()
     }
 
     async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
@@ -122,7 +125,7 @@ mod tests {
 
         assert!(
             WalletEd25519::verify_request_msg(
-                &WalletSigner::<WalletEd25519>::public_key(&signer),
+                &WalletSigner::<WalletEd25519>::commitment(&signer),
                 &msg,
                 &proof
             ),

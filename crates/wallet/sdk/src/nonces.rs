@@ -17,7 +17,7 @@ impl ConcurrentNonces {
     /// Get the next semi-sequential nonce ready to use.
     #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
     pub fn next(&self) -> u32 {
-        const SLOT_BITS: u32 = u32::BITS.ilog2();
+        const SLOT_BITS: u32 = u32::BITS.ilog2(); // 5
         // 000000000000000000000000000.11111
         const SLOT_MASK: u32 = (1 << SLOT_BITS) - 1;
         // 00000.111111111111111111111111111
@@ -65,7 +65,7 @@ impl Iterator for ConcurrentNonces {
 mod tests {
     use std::time::Duration;
 
-    use defuse_wallet::{State, Timestamp};
+    use defuse_wallet::{Commitment, State, Timestamp};
 
     use super::*;
 
@@ -74,12 +74,10 @@ mod tests {
         const ZBA_TIMEOUT: Duration = Duration::from_mins(15); // 15m
         const MAX_SIZE: usize = 770 - 100 - 40 - 64;
 
-        const PUBLIC_KEY: [u8; 64] = [0u8; 64];
-
         let ns = ConcurrentNonces::new();
 
         for _ in 0..1000 {
-            let mut state = State::new(PUBLIC_KEY).timeout(ZBA_TIMEOUT);
+            let mut state = State::new(Commitment::default()).with_timeout(ZBA_TIMEOUT);
             let created_at = Timestamp::now() - Duration::from_mins(1);
 
             // 1 tx/s

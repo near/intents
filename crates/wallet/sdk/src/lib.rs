@@ -108,14 +108,13 @@ impl WalletBuilder {
     ) -> Wallet
     where
         S: SignatureSchema + 'static,
-        S::PublicKey: BorshSerialize,
     {
         let state_init = UniversalStateInit::V1(
             UniversalStateInitV1::default().with_code(code).with_data(
-                State::new(signer.public_key())
-                    .subwallet_id(self.subwallet_id)
-                    .timeout(self.timeout)
-                    .extensions(self.extensions)
+                State::new(signer.commitment())
+                    .with_subwallet_id(self.subwallet_id)
+                    .with_timeout(self.timeout)
+                    .with_extensions(self.extensions)
                     .as_storage(),
             ),
         )
@@ -199,7 +198,6 @@ impl Wallet {
     ) -> Self
     where
         S: SignatureSchema + 'static,
-        S::PublicKey: BorshSerialize,
     {
         WalletBuilder::new().build(code, signer)
     }
@@ -212,7 +210,6 @@ impl Wallet {
     ) -> Self
     where
         S: SignatureSchema + 'static,
-        S::PublicKey: BorshSerialize,
     {
         Self {
             account_id: account_id.into(),

@@ -8,19 +8,18 @@
 //! See [`wallet!`](macro@crate::wallet) macro to define and implement wallet
 //! contract variants.
 
-use std::{collections::BTreeSet, fmt::Display};
+use std::{collections::BTreeSet, marker::PhantomData};
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use defuse_near_promise::{NearPromise, actions::NearAction};
 use defuse_nep641::{AuthResolver, AuthorizationResolution};
 use defuse_time::Timestamp;
-use impl_tools::autoimpl;
 use near_account_id::{AccountId, AccountIdRef};
 use near_sdk::{FunctionError, Promise, env, ext_contract, json_types::Base64VecU8};
 
 pub use crate::ContractError as Error;
 use crate::{
-    Request, RequestMessage, SignatureSchema, State, WalletAuthorization, WalletOp,
+    Commitment, Request, RequestMessage, SignatureSchema, State, WalletAuthorization, WalletOp,
     events::{Actor, WalletEvent},
 };
 
@@ -69,7 +68,7 @@ pub trait Wallet {
 
     /// Returns a string representation of the wallet's public key
     /// (or other authentication identity).
-    fn w_public_key(&self) -> String;
+    fn w_commitment(&self) -> Commitment;
 
     /// Returns whether an extension with given `account_id` is currently
     /// enabled. If true, this `account_id` SHOULD be allowed to call
@@ -95,20 +94,17 @@ pub trait Wallet {
 /// own wallet contract variant.
 #[derive(BorshSerialize, BorshDeserialize)]
 #[cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))]
-#[autoimpl(Debug where S::PublicKey: trait)]
+#[derive(Debug)]
 #[repr(transparent)]
-pub struct WalletImpl<S: SignatureSchema>(
-    #[borsh(bound(
-        serialize = "S::PublicKey: BorshSerialize",
-        deserialize = "S::PublicKey: BorshDeserialize",
-    ))]
-    #[cfg_attr(feature = "borsh-schema", borsh(schema(params = "S => S::PublicKey")))]
-    State<S::PublicKey>,
-);
+pub struct WalletImpl<S: SignatureSchema> {
+    state: State,
+    #[borsh(skip)]
+    _schema: PhantomData<fn() -> S>,
+}
 
 impl<S> Wallet for WalletImpl<S>
 where
-    S: SignatureSchema<PublicKey: Display>,
+    S: SignatureSchema,
 {
     #[inline]
     fn w_execute_signed(&mut self, msg: RequestMessage, proof: Base64VecU8) {
@@ -124,32 +120,32 @@ where
 
     #[inline]
     fn w_subwallet_id(&self) -> u32 {
-        self.0.subwallet_id
+        self.state.subwallet_id
     }
 
     #[inline]
     fn w_is_signature_allowed(&self) -> bool {
-        self.0.is_signature_allowed()
+        self.state.is_signature_allowed()
     }
 
     #[inline]
-    fn w_public_key(&self) -> String {
-        self.0.public_key.to_string()
+    fn w_commitment(&self) -> Commitment {
+        self.state.commitment
     }
 
     #[inline]
     fn w_is_extension_enabled(&self, account_id: AccountId) -> bool {
-        self.0.has_extension(account_id)
+        self.state.has_extension(account_id)
     }
 
     #[inline]
     fn w_extensions(&self) -> BTreeSet<AccountId> {
-        self.0.extensions.clone()
+        self.state.extensions.clone()
     }
 
     #[inline]
     fn w_timeout_secs(&self) -> u32 {
-        self.0
+        self.state
             .nonces
             .timeout()
             .as_secs()
@@ -159,7 +155,7 @@ where
 
     #[inline]
     fn w_last_cleaned_at(&self) -> Timestamp {
-        self.0.nonces.last_cleaned_at()
+        self.state.nonces.last_cleaned_at()
     }
 }
 
@@ -184,7 +180,7 @@ where
         proof: &[u8],
         is_external: bool,
     ) -> Result<()> {
-        if !self.0.is_signature_allowed() {
+        if !self.state.is_signature_allowed() {
             return Err(Error::SignatureDisabled);
         }
 
@@ -204,12 +200,12 @@ where
         }
 
         // commit the nonce
-        self.0
+        self.state
             .nonces
             .commit(msg.nonce, msg.created_at, msg.timeout)?;
 
         // verify signature
-        if !S::verify_request_msg(&self.0.public_key, &msg, proof) {
+        if !S::verify_request_msg(&self.state.commitment, &msg, proof) {
             return Err(Error::InvalidSignature);
         }
 
@@ -230,7 +226,7 @@ where
 
         // maybe cleanup nonces from the storage as best-effort to make it
         // available for further applying wallet-ops below
-        self.0.nonces.check_cleanup();
+        self.state.nonces.check_cleanup();
 
         self.execute_request(request, &Actor::Extension(extension_id.into()))
     }
@@ -256,10 +252,10 @@ where
     }
 
     fn set_signature_mode(&mut self, enable: bool, actor: Actor<'_>) -> Result<()> {
-        if self.0.signature_enabled == enable {
+        if self.state.signature_enabled == enable {
             return Err(Error::ThisSignatureModeAlreadySet);
         }
-        self.0.signature_enabled = enable;
+        self.state.signature_enabled = enable;
         self.check_lockout()?;
 
         WalletEvent::SignatureModeSet {
@@ -272,7 +268,7 @@ where
     }
 
     fn add_extension(&mut self, account_id: AccountId, actor: Actor<'_>) -> Result<()> {
-        if !self.0.extensions.insert(account_id.clone()) {
+        if !self.state.extensions.insert(account_id.clone()) {
             return Err(Error::ExtensionEnabled(account_id));
         }
 
@@ -286,7 +282,7 @@ where
     }
 
     fn remove_extension(&mut self, account_id: &AccountIdRef, actor: Actor<'_>) -> Result<()> {
-        if !self.0.extensions.remove(account_id) {
+        if !self.state.extensions.remove(account_id) {
             return Err(Error::ExtensionNotEnabled(account_id.to_owned()));
         }
         self.check_lockout()?;
@@ -302,7 +298,7 @@ where
 
     #[inline]
     fn check_extension_enabled(&self, account_id: &AccountIdRef) -> Result<()> {
-        if !self.0.has_extension(account_id) {
+        if !self.state.has_extension(account_id) {
             return Err(Error::ExtensionNotEnabled(account_id.to_owned()));
         }
         Ok(())
@@ -310,7 +306,7 @@ where
 
     #[inline]
     fn check_lockout(&self) -> Result<()> {
-        if !self.0.signature_enabled && self.0.extensions.is_empty() {
+        if !self.state.signature_enabled && self.state.extensions.is_empty() {
             return Err(Error::Lockout);
         }
         Ok(())
@@ -371,7 +367,7 @@ where
 
         Ok(match input {
             WalletAuthorization::Signature { msg, proof } => {
-                if !self.0.is_signature_allowed() {
+                if !self.state.is_signature_allowed() {
                     return Err(Error::SignatureDisabled);
                 }
 
@@ -396,7 +392,7 @@ where
                 }
 
                 // verify signature
-                if !S::verify_offchain_msg(&self.0.public_key, &msg, &proof) {
+                if !S::verify_offchain_msg(&self.state.commitment, &msg, &proof) {
                     return Err(Error::InvalidSignature);
                 }
 
@@ -422,10 +418,13 @@ where
     }
 }
 
-impl<S: SignatureSchema> From<State<S::PublicKey>> for WalletImpl<S> {
+impl<S: SignatureSchema> From<State> for WalletImpl<S> {
     #[inline]
-    fn from(state: State<S::PublicKey>) -> Self {
-        Self(state)
+    fn from(state: State) -> Self {
+        Self {
+            state,
+            _schema: PhantomData,
+        }
     }
 }
 
@@ -544,8 +543,8 @@ macro_rules! wallet {
 
             /// Returns a string representation of the wallet's public key
             /// (or other authentication identity).
-            fn w_public_key(&self) -> ::std::string::String {
-                self.0.w_public_key()
+            fn w_commitment(&self) -> $crate::Commitment {
+                self.0.w_commitment()
             }
 
             /// Returns whether an extension with given `account_id` is
