@@ -7,9 +7,11 @@ pub mod events;
 mod message;
 mod nonces;
 mod request;
-mod schema;
+pub mod schema;
+#[cfg(feature = "signer")]
+pub mod signer;
 mod state;
-pub use self::{error::*, message::*, nonces::*, request::*, schema::*, state::*};
+pub use self::{error::*, message::*, nonces::*, request::*, schema::SignatureSchema, state::*};
 
 #[doc(inline)]
 pub use defuse_nep641 as offchain;

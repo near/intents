@@ -8,9 +8,6 @@ rust-version.workspace = true
 repository.workspace = true
 readme = "../../README.md"
 
-[lib]
-crate-type = ["cdylib", "rlib"]
-
 [dependencies]
 borsh = { workspace = true, features = ["derive"] }
 defuse-crypto = { workspace = true, features = ["borsh"] }
@@ -18,7 +15,6 @@ defuse-wallet = { workspace = true, features = ["borsh", "digest"] }
 defuse-webauthn = { workspace = true, features = ["borsh"] }
 
 arbitrary = { workspace = true, features = ["derive"], optional = true }
-defuse-wallet-sdk = { workspace = true, default-features = false, optional = true }
 impl-tools = { workspace = true, optional = true }
 
 [features]
@@ -38,8 +34,8 @@ borsh-schema = [
 ]
 mock = [
   "defuse-crypto/signing",
+  "defuse-wallet/signer",
   "defuse-webauthn/mock",
-  "dep:defuse-wallet-sdk",
   "dep:impl-tools",
 ]
 

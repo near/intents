@@ -12,17 +12,14 @@ readme = "../../README.md"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-defuse-crypto = { workspace = true, features = ["borsh", "ed25519", "fmt"] }
-defuse-wallet = { workspace = true, features = ["borsh", "digest"] }
-
-defuse-wallet-sdk = { workspace = true, default-features = false, optional = true }
+defuse-crypto = { workspace = true, features = ["borsh", "ed25519", "fmt"] }       # TODO: remove fmt?
+defuse-wallet = { workspace = true, features = ["borsh", "digest", "fmt"] }
 derive_more = { workspace = true, features = ["as_ref", "from"], optional = true }
 near-sdk = { workspace = true, optional = true }
 
 [features]
 abi = ["defuse-crypto/abi", "defuse-wallet/abi", "near-sdk?/abi"]
-
-signer = ["defuse-crypto/signing", "dep:defuse-wallet-sdk", "dep:derive_more"]
+signer = ["defuse-crypto/signing", "defuse-wallet/signer", "dep:derive_more"]
 
 contract = [
   "defuse-crypto/borsh",

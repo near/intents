@@ -1819,6 +1819,7 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "arbitrary_with",
+ "async-trait",
  "borsh",
  "bs58 0.5.1",
  "cfg_eval",
@@ -1840,6 +1841,7 @@ dependencies = [
  "serde_json",
  "serde_with",
  "thiserror 2.0.21",
+ "trait-variant",
 ]
 
 [[package]]
@@ -1849,7 +1851,6 @@ dependencies = [
  "defuse-crypto",
  "defuse-wallet",
  "defuse-wallet-ed25519",
- "defuse-wallet-sdk",
  "derive_more",
  "hex-literal",
  "near-sdk",
@@ -1907,6 +1908,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "defuse-wallet-simple"
+version = "0.1.0"
+dependencies = [
+ "borsh",
+ "defuse-crypto",
+ "defuse-wallet",
+ "digest-io",
+ "near-digest",
+]
+
+[[package]]
 name = "defuse-wallet-webauthn"
 version = "0.1.0"
 dependencies = [
@@ -1914,7 +1926,6 @@ dependencies = [
  "borsh",
  "defuse-crypto",
  "defuse-wallet",
- "defuse-wallet-sdk",
  "defuse-wallet-webauthn",
  "defuse-webauthn",
  "hex-literal",

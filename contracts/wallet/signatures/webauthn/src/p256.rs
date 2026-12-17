@@ -15,9 +15,8 @@ mod tests {
     use defuse_crypto::p256::p256::{ecdsa::SigningKey, elliptic_curve::Generate};
     use defuse_wallet::{
         AccountId, DEFAULT_TIMEOUT, Gas, NearPromise, NearToken, Request, RequestMessage,
-        SignatureSchema, Timestamp, actions::FunctionCall,
+        SignatureSchema, Timestamp, actions::FunctionCall, signer::WalletSigner,
     };
-    use defuse_wallet_sdk::{MAINNET, WalletSigner};
     use defuse_webauthn::IgnoreUserVerification;
     use hex_literal::hex;
     use rand::rng;
@@ -84,7 +83,7 @@ mod tests {
 
         let msg = RequestMessage {
             pay_for_gas: false,
-            chain_id: MAINNET.to_string(),
+            chain_id: "mainnet".to_string(),
             signer_id: "signer.near".parse().unwrap(),
             nonce: 0,
             created_at: Timestamp::now(),

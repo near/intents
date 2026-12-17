@@ -2,7 +2,10 @@ use defuse_crypto::{
     Signer,
     ed25519::{Ed25519, Ed25519PublicKey, Ed25519Signature, ed25519_dalek},
 };
-use defuse_wallet_sdk::{Proof, RequestMessage, WalletSigner};
+use defuse_wallet::{
+    RequestMessage,
+    signer::{Proof, WalletSigner},
+};
 
 use crate::WalletEd25519;
 
@@ -96,7 +99,6 @@ impl WalletSigner<WalletEd25519> for ed25519_dalek::SigningKey {
 mod tests {
     use defuse_crypto::ed25519::ed25519_dalek;
     use defuse_wallet::{DEFAULT_TIMEOUT, Request, SignatureSchema, Timestamp};
-    use defuse_wallet_sdk::MAINNET;
     use rand::{rand_core::UnwrapErr, rngs::SysRng};
 
     use super::*;
@@ -108,7 +110,7 @@ mod tests {
 
         let msg = RequestMessage {
             pay_for_gas: false,
-            chain_id: MAINNET.to_string(),
+            chain_id: "mainnet".to_string(),
             signer_id: "signer.near".parse().unwrap(),
             nonce: 0,
             created_at: Timestamp::now(),

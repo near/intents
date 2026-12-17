@@ -11,8 +11,9 @@ impl WalletWebauthnAlgorithm for Ed25519 {
 #[cfg(test)]
 mod tests {
     use defuse_crypto::ed25519::ed25519_dalek;
-    use defuse_wallet::{DEFAULT_TIMEOUT, Request, RequestMessage, SignatureSchema, Timestamp};
-    use defuse_wallet_sdk::{MAINNET, WalletSigner};
+    use defuse_wallet::{
+        DEFAULT_TIMEOUT, Request, RequestMessage, SignatureSchema, Timestamp, signer::WalletSigner,
+    };
     use defuse_webauthn::IgnoreUserVerification;
     use rand::rng;
 
@@ -28,7 +29,7 @@ mod tests {
 
         let msg = RequestMessage {
             pay_for_gas: false,
-            chain_id: MAINNET.to_string(),
+            chain_id: "mainnet".to_string(),
             signer_id: "signer.near".parse().unwrap(),
             nonce: 0,
             created_at: Timestamp::now(),

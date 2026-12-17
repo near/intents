@@ -2,10 +2,10 @@
 
 #[cfg(feature = "near-kit")]
 pub mod client;
+mod dyn_signer;
 mod nonces;
 #[cfg(feature = "near-kit")]
 pub mod relayer;
-mod signer;
 
 use std::{collections::BTreeSet, error::Error as StdError, iter, mem, sync::Arc, time::Duration};
 
@@ -13,17 +13,22 @@ use anyhow::{Context, Result};
 use borsh::{BorshDeserialize, BorshSerialize};
 #[cfg(feature = "mpc")]
 pub use defuse_mpc_signer as mpc;
-use defuse_wallet::offchain::OffchainMessage;
 pub use defuse_wallet::*;
+use defuse_wallet::{
+    offchain::OffchainMessage,
+    signer::{Proof, WalletSigner},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serde_with::serde_as;
 #[cfg(feature = "tracing")]
 use tracing::{Span, instrument, record_all};
 
-use crate::{actions::FunctionCall, nonces::ConcurrentNonces};
-
-pub use self::signer::*;
+use crate::{
+    actions::FunctionCall,
+    dyn_signer::{DynWalletSigner, SchemaWalletSigner},
+    nonces::ConcurrentNonces,
+};
 
 /// `mainnet` chain id
 pub const MAINNET: &str = "mainnet";

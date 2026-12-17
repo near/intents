@@ -1,7 +1,10 @@
 use borsh::BorshSerialize;
 use defuse_crypto::{Curve, Signer};
-use defuse_wallet::{RequestMessage, offchain::OffchainMessage};
-use defuse_wallet_sdk::{Proof, WalletSigner};
+use defuse_wallet::{
+    RequestMessage,
+    offchain::OffchainMessage,
+    signer::{Proof, WalletSigner},
+};
 use defuse_webauthn::{UserVerification, mock::MockWebauthnSigner};
 use impl_tools::autoimpl;
 

@@ -17,7 +17,9 @@ thiserror.workspace = true
 
 arbitrary = { workspace = true, features = ["derive"], optional = true }
 arbitrary_with = { workspace = true, optional = true }
+async-trait = { workspace = true, optional = true }
 borsh = { workspace = true, features = ["derive"], optional = true }
+bs58 = { workspace = true, optional = true }
 cfg_eval = { workspace = true, optional = true }
 defuse-borsh-utils = { workspace = true, optional = true }
 digest-io = { workspace = true, optional = true }
@@ -27,7 +29,8 @@ near-sdk = { workspace = true, features = ["universal-accounts"], optional = tru
 schemars = { workspace = true, features = ["derive"], optional = true }
 serde = { workspace = true, features = ["derive"], optional = true }
 serde_json = { workspace = true, optional = true }
-serde_with = { workspace = true, features = ["base64"], optional = true }
+serde_with = { workspace = true, features = ["base58", "base64"], optional = true }
+trait-variant = { workspace = true, optional = true }
 
 [features]
 default = ["std"]
@@ -64,6 +67,7 @@ borsh-schema = [
   "near-account-id/abi",
 ]
 digest = ["defuse-nep641/digest", "dep:digest-io", "dep:near-digest"]
+fmt = ["dep:bs58"]
 json = [
   "defuse-near-promise/json",
   "defuse-nep641/json",
@@ -88,6 +92,7 @@ serde = [
   "dep:serde_with",
   "near-account-id/serde",
 ]
+signer = ["dep:async-trait", "dep:impl-tools", "dep:trait-variant"]
 
 near-contract = [
   "borsh",
@@ -101,7 +106,7 @@ near-contract = [
 ]
 
 [dev-dependencies]
-defuse-wallet = { path = ".", features = ["abi", "arbitrary", "borsh", "digest", "schemars-v0_8", "serde", "near-contract"] }
+defuse-wallet = { path = ".", features = ["abi", "arbitrary", "borsh", "digest", "fmt", "schemars-v0_8", "serde", "signer", "near-contract"] }
 
 bs58.workspace = true
 hex-literal.workspace = true

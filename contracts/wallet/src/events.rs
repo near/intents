@@ -54,6 +54,7 @@ pub enum WalletEvent<'a> {
         /// Canonical [hash](crate::RequestMessage::hash)
         #[cfg_attr(feature = "serde", serde_as(as = "::serde_with::base58::Base58"))]
         hash: [u8; 32],
+        // TODO: nonce?
     },
 }
 
