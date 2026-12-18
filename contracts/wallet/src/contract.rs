@@ -197,18 +197,22 @@ where
             return Err(Error::InvalidSignerId(msg.signer_id));
         }
 
+        // calculate canonical hash in advance
+        let hash = msg.try_hash().map_err(|_| Error::InvalidMessage)?;
+
         // commit the nonce
         self.state
             .nonces
             .commit(msg.nonce, msg.created_at, msg.timeout)?;
 
-        if S::verify_request_msg(&msg, &proof) != Some(self.state.commitment) {
+        // verify proof and check authenticated commitment
+        if S::verify_request_msg(&msg, proof) != Some(self.state.commitment) {
             return Err(Error::InvalidProof);
         }
 
-        let hash = msg.try_hash().map_err(|_| Error::InvalidMessage)?;
         WalletEvent::SignedRequest { hash }.emit();
 
+        // execute the inner request
         self.execute_request(msg.request, &Actor::SignedRequest(hash))
     }
 
@@ -388,6 +392,7 @@ where
                     return Err(Error::FromTheFuture);
                 }
 
+                // verify proof and check authenticated commitment
                 if S::verify_offchain_msg(&msg, &proof) != Some(self.state.commitment) {
                     return Err(Error::InvalidProof);
                 }
