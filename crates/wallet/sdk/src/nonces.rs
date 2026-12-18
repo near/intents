@@ -85,7 +85,7 @@ mod tests {
                 state
                     .nonces
                     .commit(ns.next(), created_at, ZBA_TIMEOUT)
-                    .expect("no collisions")
+                    .expect("no collisions");
             }
 
             let serialized_len = borsh::to_vec(&state).unwrap().len();
