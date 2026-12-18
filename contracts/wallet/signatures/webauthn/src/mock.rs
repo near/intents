@@ -1,4 +1,4 @@
-use defuse_crypto::{Curve, Signer};
+use defuse_crypto::Signer;
 use defuse_wallet::{Commitment, RequestMessage, offchain::OffchainMessage};
 use defuse_wallet_sdk::{Proof, WalletSigner};
 use defuse_webauthn::{UserVerification, mock::MockWebauthnSigner};
@@ -31,11 +31,7 @@ where
         self.0.signer()
     }
 
-    async fn sign_hash(&self, hash: &[u8; 32]) -> Result<Proof, S::Error>
-    where
-        A::PublicKey: From<<A::Curve as Curve>::PublicKey>,
-        A::Signature: From<<A::Curve as Curve>::Signature>,
-    {
+    async fn sign_hash(&self, hash: &[u8; 32]) -> Result<Proof, S::Error> {
         let (assertion, signature) = self.0.sign(hash).await?;
 
         Ok(borsh::to_vec(&WalletWebauthnProof::<A> {
@@ -51,8 +47,6 @@ impl<A, UV, S> WalletSigner<WalletWebauthn<A, UV>> for MockWalletWebauthnSigner<
 where
     A: WalletWebauthnAlgorithm,
     UV: UserVerification,
-    A::PublicKey: From<<A::Curve as Curve>::PublicKey>,
-    A::Signature: From<<A::Curve as Curve>::Signature>,
     S: Signer<A::Curve>,
 {
     type Error = S::Error;

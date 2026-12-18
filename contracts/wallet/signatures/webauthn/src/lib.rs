@@ -73,10 +73,16 @@ where
 /// [`SignatureSchema`]
 pub trait WalletWebauthnAlgorithm: Algorithm {
     /// Used as [`WalletWebauthnProof::public_key`]
-    type PublicKey: TryInto<<Self::Curve as Curve>::PublicKey> + BorshSerialize + BorshDeserialize;
+    type PublicKey: From<<Self::Curve as Curve>::PublicKey>
+        + TryInto<<Self::Curve as Curve>::PublicKey>
+        + BorshSerialize
+        + BorshDeserialize;
 
     /// Used as [`WalletWebauthnProof::signature`]
-    type Signature: TryInto<<Self::Curve as Curve>::Signature> + BorshSerialize + BorshDeserialize;
+    type Signature: From<<Self::Curve as Curve>::Signature>
+        + TryInto<<Self::Curve as Curve>::Signature>
+        + BorshSerialize
+        + BorshDeserialize;
 }
 
 /// Borsh-encoded proof used by [`WalletWebauthn`]
