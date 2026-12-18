@@ -33,12 +33,13 @@ where
         Commitment::digest_borsh::<Sha3_256>(public_key)
     }
 
+    /// Verify a borsh-encoded [`WalletWebauthnProof<A>`] against raw hash
     fn verify_hash(hash: &[u8; 32], proof: &[u8]) -> Option<Commitment> {
         let WalletWebauthnProof::<A> {
             assertion,
             public_key,
             signature,
-        } = borsh::from_slice(proof).ok()?;
+        } = proof.try_into().ok()?;
 
         let commitment = Self::commit_to(&public_key).ok()?;
 
@@ -89,12 +90,72 @@ pub trait WalletWebauthnAlgorithm: Algorithm {
 #[cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
 pub struct WalletWebauthnProof<A: WalletWebauthnAlgorithm> {
-    /// Signed assertion
-    pub assertion: WebauthnAssertion,
-
     /// [`Algorithm`]-specific public key
     pub public_key: A::PublicKey,
 
+    /// Signed assertion
+    pub assertion: WebauthnAssertion,
+
     /// [`Algorithm`]-specific signature
     pub signature: A::Signature,
+}
+
+impl<A> TryFrom<&WalletWebauthnProof<A>> for Vec<u8>
+where
+    A: WalletWebauthnAlgorithm,
+{
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: &WalletWebauthnProof<A>) -> Result<Self, Self::Error> {
+        borsh::to_vec(proof)
+    }
+}
+
+impl<A> TryFrom<WalletWebauthnProof<A>> for Vec<u8>
+where
+    A: WalletWebauthnAlgorithm,
+{
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: WalletWebauthnProof<A>) -> Result<Self, Self::Error> {
+        (&proof).try_into()
+    }
+}
+
+impl<A> TryFrom<&[u8]> for WalletWebauthnProof<A>
+where
+    A: WalletWebauthnAlgorithm,
+{
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: &[u8]) -> Result<Self, Self::Error> {
+        borsh::from_slice(proof)
+    }
+}
+
+impl<A> TryFrom<&Vec<u8>> for WalletWebauthnProof<A>
+where
+    A: WalletWebauthnAlgorithm,
+{
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: &Vec<u8>) -> Result<Self, Self::Error> {
+        proof.as_slice().try_into()
+    }
+}
+
+impl<A> TryFrom<Vec<u8>> for WalletWebauthnProof<A>
+where
+    A: WalletWebauthnAlgorithm,
+{
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: Vec<u8>) -> Result<Self, Self::Error> {
+        (&proof).try_into()
+    }
 }

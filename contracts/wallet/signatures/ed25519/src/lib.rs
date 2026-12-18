@@ -27,13 +27,13 @@ impl WalletEd25519 {
         Commitment::digest::<Sha3_256>(public_key)
     }
 
-    /// Verify a borsh-encoded [`Ed25519Proof`] against raw bytes
+    /// Verify a borsh-encoded [`Ed25519Proof`] against raw hash
     #[inline]
     fn verify_hash(hash: &[u8; 32], proof: &[u8]) -> Option<Commitment> {
         let Ed25519Proof {
             public_key,
             signature,
-        } = borsh::from_slice(proof).ok()?;
+        } = proof.try_into().ok()?;
 
         Ed25519::verify(&public_key.try_into().ok()?, hash, &signature.into())
             .then(|| Self::commit_to(&public_key))
@@ -61,6 +61,47 @@ pub struct Ed25519Proof {
     pub public_key: Ed25519PublicKey,
     /// Signature
     pub signature: Ed25519Signature,
+}
+
+impl From<&Ed25519Proof> for Vec<u8> {
+    #[inline]
+    fn from(proof: &Ed25519Proof) -> Self {
+        borsh::to_vec(proof).expect("borsh: serialization failed")
+    }
+}
+
+impl From<Ed25519Proof> for Vec<u8> {
+    #[inline]
+    fn from(proof: Ed25519Proof) -> Self {
+        (&proof).into()
+    }
+}
+
+impl TryFrom<&[u8]> for Ed25519Proof {
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: &[u8]) -> Result<Self, Self::Error> {
+        borsh::from_slice(proof)
+    }
+}
+
+impl TryFrom<&Vec<u8>> for Ed25519Proof {
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: &Vec<u8>) -> Result<Self, Self::Error> {
+        proof.as_slice().try_into()
+    }
+}
+
+impl TryFrom<Vec<u8>> for Ed25519Proof {
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: Vec<u8>) -> Result<Self, Self::Error> {
+        (&proof).try_into()
+    }
 }
 
 #[cfg(test)]

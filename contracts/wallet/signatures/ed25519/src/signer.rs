@@ -42,11 +42,11 @@ where
     S: Signer<Ed25519>,
 {
     async fn sign_hash(&self, hash: &[u8; 32]) -> Result<Proof, S::Error> {
-        Ok(borsh::to_vec(&Ed25519Proof {
+        Ok(Ed25519Proof {
             public_key: self.0.public_key().into(),
             signature: self.0.sign(hash).await?.into(),
-        })
-        .expect("borsh: failed to serialize"))
+        }
+        .into())
     }
 }
 

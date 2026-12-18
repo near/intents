@@ -33,11 +33,12 @@ where
     async fn sign_hash(&self, hash: &[u8; 32]) -> Result<Proof, S::Error> {
         let (assertion, signature) = self.0.sign(hash).await?;
 
-        Ok(borsh::to_vec(&WalletWebauthnProof::<A> {
-            assertion,
+        Ok(WalletWebauthnProof::<A> {
             public_key: self.0.signer().public_key().into(),
+            assertion,
             signature: signature.into(),
-        })
+        }
+        .try_into()
         .expect("borsh: failed to serialize"))
     }
 }
