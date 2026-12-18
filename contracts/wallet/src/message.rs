@@ -36,7 +36,7 @@ pub type ChainId = String;
     cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
 )]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct RequestMessage {
+pub struct OnchainMessage {
     /// A flag indicating whether the [signer](field@Self::signer_id) has authorized
     /// paying for the gas costs of executing this request from his own balance.
     ///
@@ -154,7 +154,7 @@ pub struct RequestMessage {
     pub request: Request,
 }
 
-impl RequestMessage {
+impl OnchainMessage {
     /// A prefix used for [canonical hash](Self::hash).
     pub const DOMAIN_SEPARATOR: &[u8] = b"NEAR_WALLET_CONTRACT/V1";
 
@@ -173,9 +173,9 @@ impl RequestMessage {
     ///
     /// ```rust
     /// # use core::time::Duration;
-    /// # use defuse_wallet::{Request, RequestMessage, Timestamp};
+    /// # use defuse_wallet::{Request, OnchainMessage, Timestamp};
     /// # use hex_literal::hex;
-    /// let msg = RequestMessage {
+    /// let msg = OnchainMessage {
     ///     pay_for_gas: false,
     ///     chain_id: "mainnet".to_string(),
     ///     signer_id: "0s0000000000000000000000000000000000000000".parse().unwrap(),
@@ -332,7 +332,7 @@ mod tests {
         hex!("7c8560b51380551676a54dac49dcc1e009af3020556cde8e1e2172782ffd6775"),
     )]
     fn json_hash(#[case] json: &str, #[case] hash: [u8; 32]) {
-        let msg: RequestMessage = serde_json::from_str(json).unwrap();
+        let msg: OnchainMessage = serde_json::from_str(json).unwrap();
         assert_eq!(msg.hash(), hash);
     }
 }

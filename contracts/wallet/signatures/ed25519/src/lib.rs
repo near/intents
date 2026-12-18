@@ -11,11 +11,11 @@ use defuse_crypto::{
     Curve,
     ed25519::{Ed25519, Ed25519PublicKey, Ed25519Signature},
 };
-use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, OnchainMessage, SignatureSchema, offchain::OffchainMessage};
 use near_digest::sha3::Sha3_256;
 
 /// Verifies an [`Ed25519`] signature over the canonical hash of an
-/// [on-chain request](RequestMessage::hash) or [off-chain message](OffchainMessage::hash).
+/// [on-chain message](OnchainMessage::hash) or [off-chain message](OffchainMessage::hash).
 /// The borsh-encoded [`Ed25519Proof`] supplies the public key;
 /// the wallet stores only its SHA3-256 hash.
 pub struct WalletEd25519;
@@ -42,7 +42,7 @@ impl WalletEd25519 {
 
 impl SignatureSchema for WalletEd25519 {
     #[inline]
-    fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment> {
+    fn verify_onchain_msg(msg: &OnchainMessage, proof: &[u8]) -> Option<Commitment> {
         Self::verify_hash(&msg.try_hash().ok()?, proof)
     }
 
@@ -54,7 +54,7 @@ impl SignatureSchema for WalletEd25519 {
 
 /// Borsh-encoded proof for [`WalletEd25519`]: the 32-byte public key followed by
 /// the 64-byte signature over the canonical hash of an
-/// [on-chain request](RequestMessage::hash) or [off-chain message](OffchainMessage::hash).
+/// [on-chain message](OnchainMessage::hash) or [off-chain message](OffchainMessage::hash).
 #[derive(Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
 pub struct Ed25519Proof {
     /// Public key
@@ -119,7 +119,7 @@ mod tests {
     #[rstest]
     #[case(
         hex!("9514c0697aaeac58d9dc5470575c1b4dac49ef2ec9855a0e31a82524a59e31bb"),
-        RequestMessage {
+        OnchainMessage {
             pay_for_gas: false,
             chain_id: "mainnet".to_string(),
             signer_id: "0scdb6cfeed476fc878af9d3246768cbe803714c87".parse().unwrap(),
@@ -154,11 +154,11 @@ mod tests {
     )]
     fn verify_ok(
         #[case] commitment: impl Into<Commitment>,
-        #[case] msg: RequestMessage,
+        #[case] msg: OnchainMessage,
         #[case] proof: impl AsRef<[u8]>,
     ) {
         assert_eq!(
-            WalletEd25519::verify_request_msg(&msg, proof.as_ref()),
+            WalletEd25519::verify_onchain_msg(&msg, proof.as_ref()),
             Some(commitment.into()),
             "signature is invalid"
         );

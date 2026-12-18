@@ -158,9 +158,9 @@ pub struct Wallet {
 
     /// Current configured chain ID
     chain_id: ChainId,
-    /// Whether to allow real account ID to pay for gas costs of executing signed on-chain requests
+    /// Whether to allow real account ID to pay for gas costs of executing signed on-chain messages
     pays_for_gas: bool,
-    /// Fixed _maximum_ timeout for [`RequestMessage`]s.
+    /// Fixed _maximum_ timeout for [`OnchainMessage`]s.
     timeout: Duration,
     /// Semi-sequential nonces shared by clones on the same chain.
     nonces: Arc<ConcurrentNonces>,
@@ -226,18 +226,19 @@ impl Wallet {
     }
 
     /// Set whether to allow [real account ID](Self::real_account_id) to pay for gas costs of
-    /// [signed on-chain requests](Self::sign) from his own balance.
+    /// [signed on-chain messages](Self::sign_onchain_msg) from his own balance.
     ///
     /// By default, gas payment is **disabled**, meaning that wallet will never pay for gas costs:
-    /// signed requests can only be [relayed](Self::with_relayer) to the wallet contract and
-    /// **cannot** be submitted as [External Contract Calls](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
+    /// signed [on-chain messages](OnchainMessage) can only be [relayed](Self::with_relayer) to the
+    /// wallet contract and **cannot** be submitted as
+    /// [External Contract Calls](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
     ///
-    /// Setting it to `true` means that, even if a relayer is used, [signed requests](Self::sign)
-    /// can still be **also** executed as external calls. This allows to chose the delivery option
-    /// _after_ signing the request, but keep in mind that it allows a malicious relayer to pay for
-    /// gas costs from the NEAR balance of [real account ID](Self::real_account_id) instead of
-    /// relaying a request properly. Moreover, even if a relayer can be trusted, any other observer
-    /// of on-chain activity can still front-run the relayer's receipt and submit a request with the
+    /// Setting it to `true` means that, even if a relayer is used, signed messages can still be
+    /// **also** executed as external calls. This allows to chose the delivery option _after_
+    /// signing the request, but keep in mind that it allows a malicious relayer to pay for gas
+    /// costs from the NEAR balance of [real account ID](Self::real_account_id) instead of relaying
+    /// a request properly. Moreover, even if a relayer can be trusted, any other observer of
+    /// on-chain activity can still front-run the relayer's receipt and submit a request with the
     /// same signature as an external call, which incurs gas costs for the whole transaction on the
     /// wallet.
     #[must_use]
@@ -247,7 +248,8 @@ impl Wallet {
         self
     }
 
-    /// Set a custom `timeout`, i.e. _maximum_ validity for each nonce in signed on-chain requests.
+    /// Set a custom [`timeout`](field@OnchainMessage::timeout), i.e. _maximum_ validity for each nonce in
+    /// [signed on-chain messages](Self::sign_onchain_msg).
     ///
     /// It's recommended to set a timeout no greater than [configured on the contract](WalletBuilder::timeout):
     /// the actual timeout checked by the contract is `min(msg.timeout, contract.timeout)`, so
@@ -259,13 +261,13 @@ impl Wallet {
         self
     }
 
-    /// Set a custom [`chain_id`](RequestMessage::chain_id) for [signing](Self::sign)
-    /// requests instead of a [default](MAINNET) one.
+    /// Set a custom [`chain_id`](OnchainMessage::chain_id) for signing [on-chain](Self::sign_onchain_msg)
+    /// and [offchain](Self::sign_offchain_msg) messages instead of a [default](MAINNET) one.
     ///
     /// This doesn't change the [account ID](Self::account_id) of the wallet:
     /// a single signer can control multiple wallet contract instances with
     /// the same account ID on different chains by setting
-    /// [`chain_id`](field@RequestMessage::chain_id) field in signed requests.
+    /// [`chain_id`](field@OnchainMessage::chain_id) field in signed messages.
     ///
     /// Chaning the chain ID resets the wallet's local nonce generator, since wallet contracts
     /// on different chains track nonces independently. It also resets previously set
@@ -298,18 +300,21 @@ impl Wallet {
     }
 
     /// Add another wallet to the extension chain, making it an
-    /// [effective account id](Self::account_id), and act on behalf of it.
+    /// [effective account ID](Self::account_id), and act on behalf of it.
     ///
-    /// This will automatically wrap all future [signed](Self::sign) requests to funnel them into
-    /// [`master_id::w_execute_extension()`](crate::contract::Wallet::w_execute_extension)
-    /// method, so that target [internal operations](field@Request::internal) are
-    /// applied on the master wallet and created
-    /// [external promises](field@Request::external) will have `master_id` as their
-    /// predecessor ID.
+    /// This will automatically wrap all future signed [onchain](Self::sign_onchain_msg) and
+    /// [offchain](Self::sign_offchain_msg) to funnel them through the extension, so that:
+    ///
+    /// * target on-chain [internal operations](field@Request::internal) are applied on the
+    ///   extension wallet
+    /// * target on-chain [external promises](field@Request::external) will have extension's
+    ///   account ID as their predecessor ID
+    /// * offchain payloads are [signed](Self::sign_offchain_msg) with the extension account ID
+    ///   as top-level resolver
     ///
     /// The master wallet SHOULD have **current** [effective account id](Self::account_id)
     /// already [added as an extension](crate::WalletOp::AddExtension).
-    /// Otherwise, transactions will fail on-chain.
+    /// Otherwise, transactions will fail on-chain and offchain authorizations fail to resolve.
     ///
     /// # Panics
     ///
@@ -429,8 +434,9 @@ impl Wallet {
         self.state_init.as_deref()
     }
 
-    /// Returns currently [configured](Self::with_chain_id) chain ID for [signing](Self::sign)
-    /// requests.
+    /// Returns currently [configured](Self::with_chain_id) chain ID for signing
+    /// [on-chain](Self::sign_onchain_msg) and [offchain](Self::sign_offchain_msg)
+    /// messages.
     #[inline]
     pub const fn chain_id(&self) -> &ChainId {
         &self.chain_id
@@ -444,16 +450,16 @@ impl Wallet {
         self.pays_for_gas
     }
 
-    /// Get `timeout`, i.e. fixed maximum validity for each nonce in signed
-    /// requests
+    /// Get [`timeout`](field@OnchainMessage::timeout), i.e. fixed maximum validity for each nonce
+    /// in signed on-chain messages.
     #[inline]
     pub const fn timeout(&self) -> Duration {
         self.timeout
     }
 
-    /// Sign on-chain request to be executed on behalf of [effective account ID](Self::account_id).
+    /// Sign on-chain message to be executed on behalf of [effective account ID](Self::account_id).
     ///
-    /// The returned [`RequestMessage`] along with the proof (i.e. signature) should be relayed via
+    /// The returned [`OnchainMessage`] along with the proof (i.e. signature) should be relayed via
     /// [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed) method or MAY be submitted
     /// as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md) on
     /// [real account ID](Self::real_account_id) of this wallet if it [`pays_for_gas`](Self::pays_for_gas).
@@ -461,7 +467,7 @@ impl Wallet {
     /// Use [`.pay_for_gas()`](Self::pay_for_gas) to opt-in or opt-out from gas payment explicitly.
     ///
     /// This method allocates a fresh semi-sequential nonce. To supply your own nonce,
-    /// construct a [`RequestMessage`] and sign via [`WalletSigner::sign_request_msg`] directly.
+    /// construct a [`OnchainMessage`] and sign via [`WalletSigner::sign_onchain_msg`] directly.
     ///
     /// If the configured [extension chain](Self::as_extension_chain) is non-empty, the request
     /// is wrapped to go through it before signing. The wallet account itself might **not** be
@@ -476,8 +482,11 @@ impl Wallet {
         msg.timeout_secs,
         msg.hash,
     )))]
-    pub async fn sign(&self, request: impl Into<Request>) -> Result<SignedRequest> {
-        let msg = self.wrap_request_msg(request.into());
+    pub async fn sign_onchain_msg(
+        &self,
+        request: impl Into<Request>,
+    ) -> Result<SignedOnchainMessage> {
+        let msg = self.wrap_onchain_msg(request.into());
 
         #[cfg(feature = "tracing")]
         record_all!(
@@ -489,7 +498,7 @@ impl Wallet {
             msg.hash = %bs58::encode(msg.hash()).into_string(),
         );
 
-        let proof = self.signer.sign_request_msg(&msg).await.context("signer")?;
+        let proof = self.signer.sign_onchain_msg(&msg).await.context("signer")?;
 
         #[cfg(feature = "tracing")]
         tracing::info!(
@@ -498,14 +507,14 @@ impl Wallet {
             "on-chain message signed",
         );
 
-        Ok(SignedRequest::new(msg, proof))
+        Ok(SignedOnchainMessage::new(msg, proof))
     }
 
-    /// Wraps [`Request`] in [`RequestMessage`] for signing
+    /// Wraps [`Request`] in [`OnchainMessage`] for signing
     #[must_use = "`.sign()` the wrapped request"]
     #[inline]
-    fn wrap_request_msg(&self, request: Request) -> RequestMessage {
-        RequestMessage {
+    fn wrap_onchain_msg(&self, request: Request) -> OnchainMessage {
+        OnchainMessage {
             pay_for_gas: self.pays_for_gas(),
             chain_id: self.chain_id().clone(),
             // signer is the real account ID
@@ -656,10 +665,10 @@ const _: () = {
         }
 
         /// Configure a [relayer](WalletRelayer) for this wallet to [send](Self::sign_and_send)
-        /// on-chain requests without paying for gas costs.
+        /// on-chain messages without paying for gas costs.
         ///
         /// **NOTE**: this method does **NOT** automatically set [`.pay_for_gas(false)`](Self::pay_for_gas):
-        /// previously enabled gas payments MAY still result into signed requests submitted as
+        /// previously enabled gas payments MAY still result into signed messages submitted as
         /// external calls and incur gas costs on [real account ID](Self::real_account_id).
         #[must_use]
         #[inline]
@@ -676,7 +685,7 @@ const _: () = {
         ///
         /// Without a relayer, [`.sign_and_send()`](Self::sign_and_send) requires
         /// [`.pay_for_gas(true)`](Self::pay_for_gas) and a [client](Self::with_client) to send
-        /// signed requests as External Contract Calls.
+        /// signed messagess as External Contract Calls.
         #[must_use]
         #[inline]
         pub fn without_relayer(mut self) -> Self {
@@ -768,15 +777,15 @@ const _: () = {
             Ok(())
         }
 
-        /// [Sign](Self::sign) the given on-chain [request](Request) to be executed on behalf of
+        /// [Sign](Self::sign_onchain_msg) the given on-chain [request](Request) to be executed on behalf of
         /// [effective account ID](Self::account_id) and send it.
         ///
         /// If the configured [extension chain](Self::as_extension_chain) is non-empty, the request
         /// is first wrapped to go through it. Then the resulting request is signed and sent to the
         /// [real account ID](Self::real_account_id), optionally initializing it with
         /// [`state_init`](Self::state_init), if known. If a relayer is currently [set](Self::with_relayer)
-        /// for this wallet, it will be used to relay signed request, so it's free of charge.
-        /// Otherwise, the signed request is sent as an
+        /// for this wallet, it will be used to relay signed message, so it's free of charge.
+        /// Otherwise, the signed message is sent as an
         /// [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md),
         /// which incurs gas costs for the whole transaction on [real account ID](Self::real_account_id)
         /// and requires it to have enough NEAR balance to pay for it.
@@ -790,7 +799,7 @@ const _: () = {
         ///
         /// # Front-running
         ///
-        /// In theory, signed requests can be front-run by any other observer, even when using a
+        /// In theory, signed message can be front-run by any other observer, even when using a
         /// relayer. This may result into this method returning an error, while still being
         /// executed on-chain.
         ///
@@ -806,7 +815,7 @@ const _: () = {
                 "A relayer is required when gas payment is disabled",
             );
 
-            let signed = self.sign(request).await?;
+            let signed = self.sign_onchain_msg(request).await?;
 
             if let Some(relayer) = &self.relayer {
                 let mut req = WalletRelayRequest::new(signed);
@@ -824,7 +833,7 @@ const _: () = {
 
         async fn send_external_call(
             &self,
-            signed: &SignedRequest,
+            signed: &SignedOnchainMessage,
         ) -> Result<SendTxResponse, KitError> {
             let mut call = ExternalCall::new(
                 &signed.msg.signer_id, // real account ID
@@ -989,24 +998,24 @@ const _: () = {
     }
 };
 
-/// Signed [`RequestMessage`]
+/// Signed [`OnchainMessage`]
 #[serde_as]
 #[cfg_attr(feature = "schemars-v0_8", derive(::schemars::JsonSchema))]
 #[derive(
     Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, BorshSerialize, BorshDeserialize,
 )]
-pub struct SignedRequest {
-    /// On-chain request message
-    pub msg: RequestMessage,
+pub struct SignedOnchainMessage {
+    /// On-chain message
+    pub msg: OnchainMessage,
 
     /// Proof (i.e. signature)
     #[serde_as(as = "::serde_with::base64::Base64")]
     pub proof: Proof,
 }
 
-impl SignedRequest {
+impl SignedOnchainMessage {
     #[inline]
-    pub fn new(msg: RequestMessage, proof: impl Into<Proof>) -> Self {
+    pub fn new(msg: OnchainMessage, proof: impl Into<Proof>) -> Self {
         Self {
             msg,
             proof: proof.into(),

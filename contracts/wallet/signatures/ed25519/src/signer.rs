@@ -3,7 +3,7 @@ use defuse_crypto::{
     ed25519::{Ed25519, ed25519_dalek},
 };
 use defuse_wallet::Commitment;
-use defuse_wallet_sdk::{Proof, RequestMessage, WalletSigner};
+use defuse_wallet_sdk::{Proof, OnchainMessage, WalletSigner};
 
 use crate::{Ed25519Proof, WalletEd25519};
 
@@ -29,7 +29,7 @@ use crate::{Ed25519Proof, WalletEd25519};
 /// let signed = wallet.sign(Request::new()).await?;
 ///
 /// assert_eq!(
-///     WalletEd25519::verify_request_msg(&signed.msg, &signed.proof),
+///     WalletEd25519::verify_onchain_msg(&signed.msg, &signed.proof),
 ///     Some(signer.commitment()),
 /// );
 /// # Ok::<_, Box<dyn core::error::Error>>(()) }).unwrap();
@@ -61,7 +61,7 @@ where
         WalletEd25519::commit_to(&self.0.public_key().into())
     }
 
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
+    async fn sign_onchain_msg(&self, msg: &OnchainMessage) -> Result<Proof, Self::Error> {
         self.sign_hash(&msg.hash()).await
     }
 
@@ -81,8 +81,8 @@ impl WalletSigner<WalletEd25519> for ed25519_dalek::SigningKey {
         WalletEd25519Signer(self).commitment()
     }
 
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
-        WalletEd25519Signer(self).sign_request_msg(msg).await
+    async fn sign_onchain_msg(&self, msg: &OnchainMessage) -> Result<Proof, Self::Error> {
+        WalletEd25519Signer(self).sign_onchain_msg(msg).await
     }
 
     async fn sign_offchain_msg(
@@ -109,7 +109,7 @@ mod tests {
         let signer =
             WalletEd25519Signer(ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng)));
 
-        let msg = RequestMessage {
+        let msg = OnchainMessage {
             pay_for_gas: false,
             chain_id: MAINNET.to_string(),
             signer_id: "signer.near".parse().unwrap(),
@@ -119,9 +119,9 @@ mod tests {
             request: Request::new(),
         };
 
-        let proof = signer.sign_request_msg(&msg).await.unwrap();
+        let proof = signer.sign_onchain_msg(&msg).await.unwrap();
         assert_eq!(
-            WalletEd25519::verify_request_msg(&msg, &proof),
+            WalletEd25519::verify_onchain_msg(&msg, &proof),
             Some(signer.commitment()),
         );
     }

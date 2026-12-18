@@ -30,7 +30,7 @@ pub struct State {
     pub subwallet_id: u32,
 
     /// The commitment that [`SignatureSchema`](crate::SignatureSchema) must authenticate for a
-    /// signed [on-chain](crate::RequestMessage) or [off-chain](crate::offchain::OffchainMessage)
+    /// signed [on-chain](crate::OnchainMessage) or [off-chain](crate::offchain::OffchainMessage)
     /// message.
     pub commitment: Commitment,
 

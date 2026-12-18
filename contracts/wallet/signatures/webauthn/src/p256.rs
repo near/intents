@@ -15,7 +15,7 @@ mod tests {
     use defuse_crypto::p256::p256::{ecdsa::SigningKey, elliptic_curve::Generate};
     use defuse_wallet::{
         AccountId, Commitment, DEFAULT_TIMEOUT, Gas, NearPromise, NearToken, Request,
-        RequestMessage, SignatureSchema, Timestamp, actions::FunctionCall,
+        OnchainMessage, SignatureSchema, Timestamp, actions::FunctionCall,
         offchain::OffchainMessage,
     };
     use defuse_wallet_sdk::{MAINNET, WalletSigner};
@@ -33,7 +33,7 @@ mod tests {
     #[rstest]
     #[case(
         hex!("7152292b6316c265a6aea73f947129a3265bff228336ff3abea04bff59f416b0"),
-        RequestMessage {
+        OnchainMessage {
             pay_for_gas: false,
             chain_id: "mainnet".to_string(),
             signer_id: "0se5eba21e8f191e1880e453794bc551dfa50a3419".parse().unwrap(),
@@ -68,11 +68,11 @@ mod tests {
     )]
     fn verify_ok(
         #[case] commitment: impl Into<Commitment>,
-        #[case] msg: RequestMessage,
+        #[case] msg: OnchainMessage,
         #[case] proof: &[u8],
     ) {
         assert_eq!(
-            S::verify_request_msg(&msg, proof),
+            S::verify_onchain_msg(&msg, proof),
             Some(commitment.into()),
             "signature is invalid"
         );
@@ -82,7 +82,7 @@ mod tests {
     async fn verify_request() {
         let signer = MockWalletWebauthnSigner::new(SigningKey::generate_from_rng(&mut rng()));
 
-        let msg = RequestMessage {
+        let msg = OnchainMessage {
             pay_for_gas: false,
             chain_id: MAINNET.to_string(),
             signer_id: "signer.near".parse().unwrap(),
@@ -92,12 +92,12 @@ mod tests {
             request: Request::new(),
         };
 
-        let proof = WalletSigner::<S>::sign_request_msg(&signer, &msg)
+        let proof = WalletSigner::<S>::sign_onchain_msg(&signer, &msg)
             .await
             .unwrap();
 
         assert_eq!(
-            S::verify_request_msg(&msg, &proof),
+            S::verify_onchain_msg(&msg, &proof),
             Some(WalletSigner::<S>::commitment(&signer)),
             "signer produced invalid signature"
         );

@@ -34,9 +34,10 @@ _extendable_ **account abstraction** on Near Protocol.
 
 A wallet contract has two main entrypoints for executing requests:
 
-- **Signed requests** via `w_execute_signed(msg, proof)`: the signer constructs
-  a `request`, wraps it in a signable message, and sends the message and proof
-  via a relayer. The contract checks the proof against the wallet's signer commitment.
+- **Signed on-chain messages** via `w_execute_signed(msg, proof)` or as an
+  [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md): the signer
+  constructs a `request`, wraps it in a signable message, and sends the message and proof.
+  The contract checks the proof against the wallet's signer commitment.
 - **Extension requests** via `w_execute_extension(request)`: allowed only for
   enabled extensions, no signature is required.
 
@@ -53,7 +54,7 @@ is fixed at the time of a deployment. Each variant is deployed as a
 **separate** global contract.
 
 Each wallet stores a **32-byte signer commitment** at initialization.
-For both signed requests and [NEP-641](https://github.com/near/NEPs/blob/master/neps/nep-0641.md)
+For both signed on-chain messages and [NEP-641](https://github.com/near/NEPs/blob/master/neps/nep-0641.md)
 off-chain authorizations, the signature schema verifies the proof and returns the
 commitment it authenticated. The wallet accepts only a match with its stored
 commitment.
@@ -89,17 +90,17 @@ Wallet contract implements **non-sequential** double-timeout window nonces for
 replay protection, enabling _concurrent_ request submission from multiple
 _non-coordinated_ clients.
 
-- Each signed request message includes a 32-bit `msg.nonce`, `msg.created_at`
+- Each signed on-chain message includes a 32-bit `msg.nonce`, `msg.created_at`
   and a corresponding `msg.timeout` which is the _maximum_ validity of this
   nonce after `msg.created_at`.
 - At the same time, wallet-contract has its own [`wallet.timeout`](#timeout-selection).
-- A signed request with given `msg.nonce` is considered valid between
+- A signed message with given `msg.nonce` is considered valid between
   `msg.created_at` and `msg.created_at + min(msg.timeout, wallet.timeout)`.
 
 Nonces are rotated every `wallet.timeout` and cleaned up after at most
 `2 * wallet.timeout`, meaning that each nonce can be safely re-used only after
 at least `2 * wallet.timeout`. Otherwise, if the nonce is re-used too early, the
-corresponding signed request will fail.
+corresponding signed on-chain message will fail.
 
 > **NOTE**: The contract ensures that `now() - timeout <= created_at <= now()`,
 > where `now()` is the current block timestamp. Due to the desentralized nature

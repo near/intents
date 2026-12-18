@@ -11,7 +11,7 @@ impl WalletWebauthnAlgorithm for Ed25519 {
 #[cfg(test)]
 mod tests {
     use defuse_crypto::ed25519::ed25519_dalek;
-    use defuse_wallet::{DEFAULT_TIMEOUT, Request, RequestMessage, SignatureSchema, Timestamp};
+    use defuse_wallet::{DEFAULT_TIMEOUT, Request, OnchainMessage, SignatureSchema, Timestamp};
     use defuse_wallet_sdk::{MAINNET, WalletSigner};
     use defuse_webauthn::IgnoreUserVerification;
     use rand::rng;
@@ -26,7 +26,7 @@ mod tests {
 
         let signer = MockWalletWebauthnSigner::new(ed25519_dalek::SigningKey::generate(&mut rng()));
 
-        let msg = RequestMessage {
+        let msg = OnchainMessage {
             pay_for_gas: false,
             chain_id: MAINNET.to_string(),
             signer_id: "signer.near".parse().unwrap(),
@@ -36,12 +36,12 @@ mod tests {
             request: Request::new(),
         };
 
-        let proof = WalletSigner::<S>::sign_request_msg(&signer, &msg)
+        let proof = WalletSigner::<S>::sign_onchain_msg(&signer, &msg)
             .await
             .unwrap();
 
         assert_eq!(
-            S::verify_request_msg(&msg, &proof),
+            S::verify_onchain_msg(&msg, &proof),
             Some(WalletSigner::<S>::commitment(&signer)),
             "signer produced invalid signature"
         );

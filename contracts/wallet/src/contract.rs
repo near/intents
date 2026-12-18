@@ -19,7 +19,7 @@ use near_sdk::{FunctionError, Promise, env, ext_contract, json_types::Base64VecU
 
 pub use crate::ContractError as Error;
 use crate::{
-    Commitment, Request, RequestMessage, SignatureSchema, State, WalletAuthorization, WalletOp,
+    Commitment, OnchainMessage, Request, SignatureSchema, State, WalletAuthorization, WalletOp,
     events::{Actor, WalletEvent},
 };
 
@@ -35,19 +35,19 @@ pub type Result<T, E = Error> = ::core::result::Result<T, E>;
 /// * [crate documentation](crate) for an overview of Wallet Contracts
 #[ext_contract(ext_wallet)]
 pub trait Wallet {
-    /// Execute a signed request message.
+    /// Execute a signed on-chain message.
     ///
     /// SHOULD be `#[payable]` and accept ANY attached deposit.
     ///
     /// MUST panic in following cases:
-    /// * [`msg.chain_id`](RequestMessage::chain_id) is from another network
-    /// * [`msg.signer_id`](RequestMessage::signer_id) doesn't match
+    /// * [`msg.chain_id`](OnchainMessage::chain_id) is from another network
+    /// * [`msg.signer_id`](OnchainMessage::signer_id) doesn't match
     ///   [`env::current_account_id()`](near_sdk::env::current_account_id)
-    /// * [`msg.nonce`](RequestMessage::nonce) is already used, expired or
+    /// * [`msg.nonce`](OnchainMessage::nonce) is already used, expired or
     ///   from the future
     /// * `proof` does not authenticate the [wallet commitment](Self::w_commitment)
     ///   or signatures are [currently disabled](WalletOp::SetSignatureMode)
-    fn w_execute_signed(&mut self, msg: RequestMessage, proof: Base64VecU8);
+    fn w_execute_signed(&mut self, msg: OnchainMessage, proof: Base64VecU8);
 
     /// Execute a request from an [enabled extension](WalletOp::AddExtension).
     ///
@@ -105,7 +105,7 @@ where
     S: SignatureSchema,
 {
     #[inline]
-    fn w_execute_signed(&mut self, msg: RequestMessage, proof: Base64VecU8) {
+    fn w_execute_signed(&mut self, msg: OnchainMessage, proof: Base64VecU8) {
         self.execute_signed(msg, &proof.0, false)
             .unwrap_or_else(|err| err.panic());
     }
@@ -161,20 +161,20 @@ impl<S> WalletImpl<S>
 where
     S: SignatureSchema,
 {
-    /// Execute a signed request as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
+    /// Execute a signed on-chain message as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
     ///
     /// As opposed to requests relayed via [`w_execute_signed()`](Wallet::w_execute_signed) as a
-    /// part of another transaction, this method requires [`msg.pay_for_gas`](field@RequestMessage::pay_for_gas)
+    /// part of another transaction, this method requires [`msg.pay_for_gas`](field@OnchainMessage::pay_for_gas)
     /// field to be set and allows the contract itself to authorize paying for gas costs of the
     /// whole transaction from its own balance.
-    pub fn __external_call(&mut self, msg: RequestMessage, proof: &[u8]) {
+    pub fn __external_call(&mut self, msg: OnchainMessage, proof: &[u8]) {
         self.execute_signed(msg, proof, true)
             .unwrap_or_else(|err| err.panic());
     }
 
     fn execute_signed(
         &mut self,
-        msg: RequestMessage,
+        msg: OnchainMessage,
         proof: &[u8],
         is_external: bool,
     ) -> Result<()> {
@@ -206,14 +206,14 @@ where
             .commit(msg.nonce, msg.created_at, msg.timeout)?;
 
         // verify proof and check authenticated commitment
-        if S::verify_request_msg(&msg, proof) != Some(self.state.commitment) {
+        if S::verify_onchain_msg(&msg, proof) != Some(self.state.commitment) {
             return Err(Error::InvalidProof);
         }
 
-        WalletEvent::SignedRequest { hash }.emit();
+        WalletEvent::SignedMessage { hash }.emit();
 
         // execute the inner request
-        self.execute_request(msg.request, &Actor::SignedRequest(hash))
+        self.execute_request(msg.request, &Actor::SignedMessage(hash))
     }
 
     fn execute_extension(&mut self, request: Request) -> Result<()> {
@@ -436,7 +436,7 @@ impl<S: SignatureSchema> From<State> for WalletImpl<S> {
 ///
 /// ```rust
 /// # use core::fmt::{self, Display};
-/// use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, wallet, offchain::OffchainMessage};
+/// use defuse_wallet::{Commitment, OnchainMessage, SignatureSchema, wallet, offchain::OffchainMessage};
 ///
 /// // Define the contract struct and impl
 /// wallet! {
@@ -457,7 +457,7 @@ impl<S: SignatureSchema> From<State> for WalletImpl<S> {
 /// impl SignatureSchema for MySchema {
 ///     /// Verify the proof over the given on-chain message and return the commitment
 ///     /// authenticated by it.
-///     fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment> {
+///     fn verify_onchain_msg(msg: &OnchainMessage, proof: &[u8]) -> Option<Commitment> {
 ///         todo!("verify `proof` over `msg`")
 ///     }
 ///
@@ -494,13 +494,13 @@ macro_rules! wallet {
 
         #[$crate::near_sdk::near]
         impl $crate::contract::Wallet for $contract {
-            /// Execute a signed request message.
+            /// Execute a signed on-chain message.
             ///
             /// SHOULD be `#[payable]` and accept ANY attached deposit.
             #[payable]
             fn w_execute_signed(
                 &mut self,
-                msg: $crate::RequestMessage,
+                msg: $crate::OnchainMessage,
                 proof: $crate::near_sdk::json_types::Base64VecU8,
             ) {
                 self.0.w_execute_signed(msg, proof);
@@ -556,10 +556,10 @@ macro_rules! wallet {
 
         #[$crate::near_sdk::near]
         impl $contract {
-            /// Execute a signed request as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
+            /// Execute a signed on-chain message as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
             pub fn __external_call(
                 &mut self,
-                #[serializer(borsh)] msg: $crate::RequestMessage,
+                #[serializer(borsh)] msg: $crate::OnchainMessage,
                 #[serializer(borsh)] proof: ::std::vec::Vec<::core::primitive::u8>,
             ) {
                 self.0.__external_call(msg, &proof);

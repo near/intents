@@ -1,5 +1,5 @@
 use defuse_crypto::Signer;
-use defuse_wallet::{Commitment, RequestMessage, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, OnchainMessage, offchain::OffchainMessage};
 use defuse_wallet_sdk::{Proof, WalletSigner};
 use defuse_webauthn::{UserVerification, mock::MockWebauthnSigner};
 use impl_tools::autoimpl;
@@ -57,7 +57,7 @@ where
             .expect("borsh: failed to serialize")
     }
 
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
+    async fn sign_onchain_msg(&self, msg: &OnchainMessage) -> Result<Proof, Self::Error> {
         self.sign_hash(&msg.hash()).await
     }
 

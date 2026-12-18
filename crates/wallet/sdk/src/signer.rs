@@ -6,13 +6,14 @@ use std::{
 };
 
 use async_trait::async_trait;
-use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, OnchainMessage, SignatureSchema, offchain::OffchainMessage};
 use impl_tools::autoimpl;
 
-/// A [`SignatureSchema`]-specific proof for a signed request or off-chain authorization.
+/// A [`SignatureSchema`]-specific proof for a signed [on-chain](OnchainMessage) or
+/// [off-chain](OffchainMessage) message.
 pub type Proof = Vec<u8>;
 
-/// Signs [`RequestMessage`] and [`OffchainMessage`] according to a [`SignatureSchema`].
+/// Signs [`OnchainMessage`] and [`OffchainMessage`] according to a [`SignatureSchema`].
 ///
 /// For usage, see [`Wallet`](crate::Wallet).
 #[trait_variant::make(Send)]
@@ -27,10 +28,10 @@ pub trait WalletSigner<S: SignatureSchema>: Sync {
     /// produced by this signer.
     fn commitment(&self) -> Commitment;
 
-    /// Sign [`RequestMessage`] according to [`SignatureSchema`] and return a proof ready to be
+    /// Sign [`OnchainMessage`] according to [`SignatureSchema`] and return a proof ready to be
     /// submitted to [`w_execute_signed(msg, proof)`](defuse_wallet::contract::Wallet::w_execute_signed)
-    /// contract method.
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error>;
+    /// contract method or as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
+    async fn sign_onchain_msg(&self, msg: &OnchainMessage) -> Result<Proof, Self::Error>;
 
     /// Sign [`OffchainMessage`] according to [`SignatureSchema`] and return a
     /// [proof](field@defuse_wallet::WalletAuthorization::Signature::proof).
@@ -40,7 +41,7 @@ pub trait WalletSigner<S: SignatureSchema>: Sync {
 #[allow(clippy::redundant_pub_crate)]
 #[async_trait]
 pub(crate) trait DynWalletSigner: Send + Sync {
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Proof>;
+    async fn sign_onchain_msg(&self, msg: &OnchainMessage) -> anyhow::Result<Proof>;
     async fn sign_offchain_msg(&self, msg: &OffchainMessage) -> anyhow::Result<Proof>;
 }
 
@@ -71,8 +72,8 @@ where
     S: WalletSigner<SS>,
     S::Error: StdError + Send + Sync + 'static,
 {
-    async fn sign_request_msg(&self, msg: &RequestMessage) -> anyhow::Result<Proof> {
-        self.signer.sign_request_msg(msg).await.map_err(Into::into)
+    async fn sign_onchain_msg(&self, msg: &OnchainMessage) -> anyhow::Result<Proof> {
+        self.signer.sign_onchain_msg(msg).await.map_err(Into::into)
     }
 
     async fn sign_offchain_msg(&self, msg: &OffchainMessage) -> anyhow::Result<Proof> {

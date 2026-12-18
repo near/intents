@@ -12,12 +12,12 @@ use core::marker::PhantomData;
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use defuse_crypto::Curve;
-use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, OnchainMessage, SignatureSchema, offchain::OffchainMessage};
 use defuse_webauthn::{Algorithm, UserVerification, Webauthn, WebauthnAssertion};
 use near_digest::sha3::Sha3_256;
 
 /// Verifies a [`Webauthn`] assertion using the canonical hash of an
-/// [on-chain](RequestMessage::hash) or [off-chain](OffchainMessage::hash) message
+/// [on-chain](OnchainMessage::hash) or [off-chain](OffchainMessage::hash) message
 /// as the challenge. The borsh-encoded [`WalletWebauthnProof`] supplies the credential's
 /// public key; the wallet stores only its SHA3-256 hash.
 pub struct WalletWebauthn<A: Algorithm, UV: UserVerification>(PhantomData<Webauthn<A, UV>>);
@@ -60,7 +60,7 @@ where
     UV: UserVerification,
 {
     #[inline]
-    fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment> {
+    fn verify_onchain_msg(msg: &OnchainMessage, proof: &[u8]) -> Option<Commitment> {
         Self::verify_hash(&msg.try_hash().ok()?, proof)
     }
 

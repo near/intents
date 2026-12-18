@@ -48,10 +48,10 @@ pub enum WalletEvent<'a> {
         by: Actor<'a>,
     },
 
-    /// Signed request has been executed.
+    /// Signed [on-chain message](crate::OnchainMessage) has been executed.
     #[cfg_attr(feature = "near-contract", event_version("1.0.0"))]
-    SignedRequest {
-        /// Canonical [hash](crate::RequestMessage::hash)
+    SignedMessage {
+        /// Canonical message [hash](crate::OnchainMessage::hash)
         #[cfg_attr(feature = "serde", serde_as(as = "::serde_with::base58::Base58"))]
         hash: [u8; 32],
     },
@@ -68,8 +68,9 @@ pub enum WalletEvent<'a> {
 )]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Actor<'a> {
-    /// Executed by signed request with given hash via `w_execute_signed()`.
-    SignedRequest(
+    /// Executed by signed on-chain message with given hash via `w_execute_signed()` or as an
+    /// [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
+    SignedMessage(
         #[cfg_attr(feature = "serde", serde_as(as = "::serde_with::base58::Base58"))] [u8; 32],
     ),
 
@@ -80,7 +81,7 @@ pub enum Actor<'a> {
 impl Actor<'_> {
     pub fn as_ref(&self) -> Actor<'_> {
         match self {
-            Self::SignedRequest(hash) => Actor::SignedRequest(*hash),
+            Self::SignedMessage(hash) => Actor::SignedMessage(*hash),
             Self::Extension(account_id) => Actor::Extension(account_id.as_ref().into()),
         }
     }
