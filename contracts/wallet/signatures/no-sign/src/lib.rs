@@ -12,11 +12,11 @@ pub struct NoSign;
 
 impl SignatureSchema for NoSign {
     #[inline]
-    fn verify_request_msg(_: &Commitment, _: &RequestMessage, _: &[u8]) -> bool {
-        false
+    fn verify_request_msg(_: &RequestMessage, _: &[u8]) -> Option<Commitment> {
+        None
     }
     #[inline]
-    fn verify_offchain_msg(_: &Commitment, _: &OffchainMessage, _: &[u8]) -> bool {
-        false
+    fn verify_offchain_msg(_: &OffchainMessage, _: &[u8]) -> Option<Commitment> {
+        None
     }
 }

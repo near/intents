@@ -8,18 +8,17 @@ use crate::{Commitment, RequestMessage};
 /// By design, each wallet contract variant implements its own schema and
 /// gets deployed separately.
 pub trait SignatureSchema {
-    // TODO: fix docs: replace public_key with commitment
-    /// Verify given proof over the on-chain request message against the public key
-    /// and return whether verification passed.
+    /// Verify the proof over the given on-chain message and return
+    /// the commitment authenticated by it.
     ///
-    /// Used by the [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed) contract method.
+    /// The caller MUST check that the returned commitment is authorized.
     #[must_use = "check if verification passed"]
-    fn verify_request_msg(commitment: &Commitment, msg: &RequestMessage, proof: &[u8]) -> bool;
+    fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment>;
 
-    /// Verify given proof over the NEP-641 offchain message against the public key
-    /// and return whether verification passed.
+    /// Verify the proof over the given off-chain message and return
+    /// the commitment authenticated by it.
     ///
-    /// Used by the [`w_resolve_auth()`](defuse_nep641::AuthResolver::w_resolve_auth) contract method.
+    /// The caller MUST check that the returned commitment is authorized.
     #[must_use = "check if verification passed"]
-    fn verify_offchain_msg(commitment: &Commitment, msg: &OffchainMessage, proof: &[u8]) -> bool;
+    fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment>;
 }

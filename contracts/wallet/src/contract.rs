@@ -204,8 +204,8 @@ where
             .nonces
             .commit(msg.nonce, msg.created_at, msg.timeout)?;
 
-        // verify signature
-        if !S::verify_request_msg(&self.state.commitment, &msg, proof) {
+        // verify proof and check commitment
+        if S::verify_request_msg(&msg, proof).is_none_or(|c| c != self.state.commitment) {
             return Err(Error::InvalidSignature);
         }
 
@@ -391,8 +391,8 @@ where
                     return Err(Error::FromTheFuture);
                 }
 
-                // verify signature
-                if !S::verify_offchain_msg(&self.state.commitment, &msg, &proof) {
+                // verify proof and check commitment
+                if S::verify_offchain_msg(&msg, &proof).is_none_or(|c| c != self.state.commitment) {
                     return Err(Error::InvalidSignature);
                 }
 
@@ -455,20 +455,20 @@ impl<S: SignatureSchema> From<State> for WalletImpl<S> {
 /// /// Signature schema used by the wallet contract variant.
 /// pub struct MySchema;
 /// impl SignatureSchema for MySchema {
-///    /// Verify given proof over the request message in respect to the commitment
-///    /// and return whether verification passed.
-///    ///
-///    /// Used by the `w_execute_signed(msg, proof)` contract method.
-///     fn verify_request_msg(commitment: &Commitment, msg: &RequestMessage, proof: &[u8]) -> bool {
-///         todo!("verify signature over `msg` against the commitment")
+///     /// Verify the proof over the given on-chain message and return
+///     /// the commitment authenticated by it.
+///     ///
+///     /// The caller MUST check that the returned commitment is authorized.
+///     fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment> {
+///         todo!("verify `proof` over `msg`")
 ///     }
 ///
-///    /// Verify given proof over the NEP-641 offchain message in respect to the commitment
-///    /// and return whether verification passed.
-///    ///
-///    /// Used by the `w_resolve_auth(path, authorization)` contract method.
-///     fn verify_offchain_msg(commitment: &Commitment, msg: &OffchainMessage, proof: &[u8]) -> bool {
-///         todo!("verify signature over `msg` against the commitment")
+///    /// Verify the proof over the given off-chain message and return
+///     /// the commitment authenticated by it.
+///     ///
+///     /// The caller MUST check that the returned commitment is authorized.
+///     fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment> {
+///         todo!("verify `proof` over `msg`")
 ///     }
 /// }
 /// ```

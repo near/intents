@@ -68,12 +68,9 @@ mod tests {
         #[case] msg: RequestMessage,
         #[case] proof: &[u8],
     ) {
-        assert!(
-            WalletWebauthn::<P256, IgnoreUserVerification>::verify_request_msg(
-                &commitment.into(),
-                &msg,
-                proof,
-            ),
+        assert_eq!(
+            WalletWebauthn::<P256, IgnoreUserVerification>::verify_request_msg(&msg, proof),
+            Some(commitment.into()),
             "signature is invalid"
         );
     }
@@ -98,8 +95,9 @@ mod tests {
             .await
             .unwrap();
 
-        assert!(
-            S::verify_request_msg(&WalletSigner::<S>::commitment(&signer), &msg, &proof),
+        assert_eq!(
+            S::verify_request_msg(&msg, &proof),
+            Some(WalletSigner::<S>::commitment(&signer)),
             "signer produced invalid signature"
         );
     }

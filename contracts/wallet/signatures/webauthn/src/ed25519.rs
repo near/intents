@@ -40,8 +40,9 @@ mod tests {
             .await
             .unwrap();
 
-        assert!(
-            S::verify_request_msg(&WalletSigner::<S>::commitment(&signer), &msg, &proof),
+        assert_eq!(
+            S::verify_request_msg(&msg, &proof),
+            Some(WalletSigner::<S>::commitment(&signer)),
             "signer produced invalid signature"
         );
     }

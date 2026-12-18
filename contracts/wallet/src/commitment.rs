@@ -1,5 +1,6 @@
 /// Commitment to the public key
 // TODO: docs
+// TODO: #[must_use]?
 #[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]
 #[cfg_attr(
     feature = "serde",
@@ -55,14 +56,14 @@ const _: () = {
     const _: () = {
         use borsh::{BorshSerialize, io};
         use digest_io::IoWrapper;
-        use near_digest::{FixedOutput, HashMarker, Update};
+        use near_digest::{FixedOutput, HashMarker};
 
         impl Commitment {
             // TODO: docs
             #[inline]
             pub fn digest_borsh<D>(value: impl BorshSerialize) -> io::Result<Self>
             where
-                D: FixedOutput<OutputSize = U32> + Update + Default + HashMarker,
+                D: FixedOutput<OutputSize = U32> + Default + HashMarker,
             {
                 let mut hasher = IoWrapper(D::new());
                 // serialize directly to hasher
@@ -149,7 +150,7 @@ const _: () = {
         #[cfg(feature = "schemars-v0_8")]
         const fn example() -> Self {
             Self(hex_literal::hex!(
-                "0000000000000000000000000000000000000000000000000000000000000000"
+                "36f028580bb02cc8272a9a020f4200e346e276ae664e45ee80745574e2f5ab80"
             ))
         }
     }

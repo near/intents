@@ -21,30 +21,27 @@ pub struct WalletEd25519;
 
 impl WalletEd25519 {
     #[inline]
-    fn verify_hash(commitment: &Commitment, hash: &[u8; 32], proof: &[u8]) -> bool {
-        let Ok(proof) = borsh::from_slice::<Ed25519Proof>(proof) else {
-            return false;
-        };
-        if Commitment::digest::<Sha3_256>(&proof.public_key) != *commitment {
-            return false;
-        }
-        let Ok(public_key) = <Ed25519 as Curve>::PublicKey::try_from(proof.public_key) else {
-            return false;
-        };
+    fn verify(msg: &[u8], proof: &[u8]) -> Option<Commitment> {
+        let Ed25519Proof {
+            public_key,
+            signature,
+        } = borsh::from_slice(proof).ok()?;
 
-        Ed25519::verify(&public_key, hash, &proof.signature.into())
+        Ed25519::verify(&(&public_key).try_into().ok()?, msg, &signature.into())
+            .then_some(public_key)
+            .map(Commitment::digest::<Sha3_256>)
     }
 }
 
 impl SignatureSchema for WalletEd25519 {
     #[inline]
-    fn verify_request_msg(commitment: &Commitment, msg: &RequestMessage, proof: &[u8]) -> bool {
-        Self::verify_hash(commitment, &msg.hash(), proof)
+    fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment> {
+        Self::verify(&msg.hash(), proof)
     }
 
     #[inline]
-    fn verify_offchain_msg(commitment: &Commitment, msg: &OffchainMessage, proof: &[u8]) -> bool {
-        Self::verify_hash(commitment, &msg.hash(), proof)
+    fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment> {
+        Self::verify(&msg.hash(), proof)
     }
 }
 
@@ -107,8 +104,9 @@ mod tests {
         #[case] msg: RequestMessage,
         #[case] proof: impl AsRef<[u8]>,
     ) {
-        assert!(
-            WalletEd25519::verify_request_msg(&commitment.into(), &msg, proof.as_ref()),
+        assert_eq!(
+            WalletEd25519::verify_request_msg(&msg, proof.as_ref()),
+            Some(commitment.into()),
             "signature is invalid"
         );
     }

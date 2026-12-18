@@ -26,49 +26,46 @@ where
     A: WalletWebauthnAlgorithm,
     UV: UserVerification,
 {
-    fn verify_hash(commitment: &Commitment, hash: &[u8; 32], proof: &[u8]) -> bool {
-        // try to deserialize proof
-        let Ok(proof) = borsh::from_slice::<WalletWebauthnProof<A>>(proof) else {
-            return false;
-        };
-        if !Commitment::digest_borsh::<Sha3_256>(&proof.public_key).is_ok_and(|c| c == *commitment)
-        {
-            return false;
-        }
+    fn verify(msg: &[u8], proof: &[u8]) -> Option<Commitment> {
+        let WalletWebauthnProof::<A> {
+            assertion,
+            public_key,
+            signature,
+        } = borsh::from_slice(proof).ok()?;
 
-        // try to convert public key
-        let Ok(public_key) = proof.public_key.try_into() else {
-            return false;
-        };
+        // commit to hash of the public key
+        let commitment =
+            Commitment::digest_borsh::<Sha3_256>(&public_key).expect("borsh: serialization failed");
 
-        // try to convert signature
-        let Ok(signature) = proof.signature.try_into() else {
-            return false;
-        };
-
-        // Verify `msg.hash()` according to webauthn spec.
-        //
-        // We use `msg.hash()` as the challenge, since:
-        // * Authenticators are general-purpose signers and they usually
-        //   implement blind singing.
-        // * This reduces length of the `proof` submitted on-chain.
-        Webauthn::<A, UV>::verify(&public_key, hash, &proof.assertion, &signature)
+        Webauthn::<A, UV>::verify(
+            &public_key.try_into().ok()?,
+            msg,
+            &assertion,
+            &signature.try_into().ok()?,
+        )
+        .then_some(commitment)
     }
 }
 
+// Verify `msg.hash()` according to webauthn spec.
+//
+// We use `msg.hash()` as the challenge, since:
+// * Authenticators are general-purpose signers and they usually
+//   implement blind singing.
+// * This reduces length of the `proof` submitted on-chain.
 impl<A, UV> SignatureSchema for WalletWebauthn<A, UV>
 where
     A: WalletWebauthnAlgorithm,
     UV: UserVerification,
 {
     #[inline]
-    fn verify_request_msg(commitment: &Commitment, msg: &RequestMessage, proof: &[u8]) -> bool {
-        Self::verify_hash(commitment, &msg.hash(), proof)
+    fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment> {
+        Self::verify(&msg.hash(), proof)
     }
 
     #[inline]
-    fn verify_offchain_msg(commitment: &Commitment, msg: &OffchainMessage, proof: &[u8]) -> bool {
-        Self::verify_hash(commitment, &msg.hash(), proof)
+    fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment> {
+        Self::verify(&msg.hash(), proof)
     }
 }
 

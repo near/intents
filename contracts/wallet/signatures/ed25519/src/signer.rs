@@ -123,12 +123,9 @@ mod tests {
             .await
             .unwrap();
 
-        assert!(
-            WalletEd25519::verify_request_msg(
-                &WalletSigner::<WalletEd25519>::commitment(&signer),
-                &msg,
-                &proof
-            ),
+        assert_eq!(
+            WalletEd25519::verify_request_msg(&msg, &proof),
+            Some(WalletSigner::<WalletEd25519>::commitment(&signer)),
             "signer produced invalid signature"
         );
     }
