@@ -11,7 +11,7 @@ impl WalletWebauthnAlgorithm for Ed25519 {
 #[cfg(test)]
 mod tests {
     use defuse_crypto::ed25519::ed25519_dalek;
-    use defuse_wallet::{DEFAULT_TIMEOUT, Request, OnchainMessage, SignatureSchema, Timestamp};
+    use defuse_wallet::{DEFAULT_TIMEOUT, OnchainMessage, Request, SignatureScheme, Timestamp};
     use defuse_wallet_sdk::{MAINNET, WalletSigner};
     use defuse_webauthn::IgnoreUserVerification;
     use rand::rng;

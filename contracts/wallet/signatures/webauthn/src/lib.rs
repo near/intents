@@ -12,7 +12,7 @@ use core::marker::PhantomData;
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use defuse_crypto::Curve;
-use defuse_wallet::{Commitment, OnchainMessage, SignatureSchema, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, OnchainMessage, SignatureScheme, offchain::OffchainMessage};
 use defuse_webauthn::{Algorithm, UserVerification, Webauthn, WebauthnAssertion};
 use near_digest::sha3::Sha3_256;
 
@@ -54,7 +54,7 @@ where
 }
 
 // A fixed-size challenge keeps the proof small even for large requests.
-impl<A, UV> SignatureSchema for WalletWebauthn<A, UV>
+impl<A, UV> SignatureScheme for WalletWebauthn<A, UV>
 where
     A: WalletWebauthnAlgorithm,
     UV: UserVerification,
@@ -71,7 +71,7 @@ where
 }
 
 /// Adaptor for [`Algorithm`] used by [`WalletWebauthn`] to implement
-/// [`SignatureSchema`]
+/// [`SignatureScheme`]
 pub trait WalletWebauthnAlgorithm: Algorithm {
     /// Used as [`WalletWebauthnProof::public_key`]
     type PublicKey: From<<Self::Curve as Curve>::PublicKey>

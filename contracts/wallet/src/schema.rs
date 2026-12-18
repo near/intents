@@ -10,7 +10,7 @@ use crate::{Commitment, OnchainMessage};
 ///
 /// A valid proof alone does not authorize a request. The caller must compare the result with
 /// [`Some(wallet.commitment)`](crate::State::commitment).
-pub trait SignatureSchema {
+pub trait SignatureScheme {
     /// Verify an on-chain message and return the commitment to the authenticated identity.
     #[must_use = "compare the result with Some(wallet.commitment)"]
     fn verify_onchain_msg(msg: &OnchainMessage, proof: &[u8]) -> Option<Commitment>;

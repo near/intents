@@ -5,7 +5,7 @@ use crate::NoSign;
 
 wallet! {
     #[wallet(
-        schema = NoSign,
+        scheme = NoSign,
         metadata(
             standard(standard = "wallet-no-sign", version = "1.0.0")
         )

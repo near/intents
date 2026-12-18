@@ -11,7 +11,7 @@ use defuse_crypto::{
     Curve,
     ed25519::{Ed25519, Ed25519PublicKey, Ed25519Signature},
 };
-use defuse_wallet::{Commitment, OnchainMessage, SignatureSchema, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, OnchainMessage, SignatureScheme, offchain::OffchainMessage};
 use near_digest::sha3::Sha3_256;
 
 /// Verifies an [`Ed25519`] signature over the canonical hash of an
@@ -40,7 +40,7 @@ impl WalletEd25519 {
     }
 }
 
-impl SignatureSchema for WalletEd25519 {
+impl SignatureScheme for WalletEd25519 {
     #[inline]
     fn verify_onchain_msg(msg: &OnchainMessage, proof: &[u8]) -> Option<Commitment> {
         Self::verify_hash(&msg.try_hash().ok()?, proof)

@@ -19,7 +19,7 @@ use near_sdk::{FunctionError, Promise, env, ext_contract, json_types::Base64VecU
 
 pub use crate::ContractError as Error;
 use crate::{
-    Commitment, OnchainMessage, Request, SignatureSchema, State, WalletAuthorization, WalletOp,
+    Commitment, OnchainMessage, Request, SignatureScheme, State, WalletAuthorization, WalletOp,
     events::{Actor, WalletEvent},
 };
 
@@ -86,7 +86,7 @@ pub trait Wallet {
 }
 
 /// Reference implementation of [`Wallet`] standard, generic over the underlying
-/// [signature schema](SignatureSchema) being used.
+/// [signature scheme](SignatureScheme) being used.
 ///
 /// See [`wallet!`](macro@crate::wallet) macro to define and implement your
 /// own wallet contract variant.
@@ -94,7 +94,7 @@ pub trait Wallet {
 #[cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))]
 #[derive(Debug)]
 #[repr(transparent)]
-pub struct WalletImpl<S: SignatureSchema> {
+pub struct WalletImpl<S: SignatureScheme> {
     state: State,
     #[borsh(skip)]
     _schema: PhantomData<fn() -> S>,
@@ -102,7 +102,7 @@ pub struct WalletImpl<S: SignatureSchema> {
 
 impl<S> Wallet for WalletImpl<S>
 where
-    S: SignatureSchema,
+    S: SignatureScheme,
 {
     #[inline]
     fn w_execute_signed(&mut self, msg: OnchainMessage, proof: Base64VecU8) {
@@ -159,7 +159,7 @@ where
 
 impl<S> WalletImpl<S>
 where
-    S: SignatureSchema,
+    S: SignatureScheme,
 {
     /// Execute a signed on-chain message as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
     ///
@@ -342,7 +342,7 @@ where
 
 impl<S> AuthResolver for WalletImpl<S>
 where
-    S: SignatureSchema,
+    S: SignatureScheme,
 {
     #[inline]
     fn w_resolve_auth(
@@ -357,7 +357,7 @@ where
 
 impl<S> WalletImpl<S>
 where
-    S: SignatureSchema,
+    S: SignatureScheme,
 {
     fn resolve_auth(
         &self,
@@ -419,7 +419,7 @@ where
     }
 }
 
-impl<S: SignatureSchema> From<State> for WalletImpl<S> {
+impl<S: SignatureScheme> From<State> for WalletImpl<S> {
     #[inline]
     fn from(state: State) -> Self {
         Self {
@@ -436,25 +436,25 @@ impl<S: SignatureSchema> From<State> for WalletImpl<S> {
 ///
 /// ```rust
 /// # use core::fmt::{self, Display};
-/// use defuse_wallet::{Commitment, OnchainMessage, SignatureSchema, wallet, offchain::OffchainMessage};
+/// use defuse_wallet::{Commitment, OnchainMessage, SignatureScheme, wallet, offchain::OffchainMessage};
 ///
 /// // Define the contract struct and impl
 /// wallet! {
 ///     #[wallet(
 ///         // will be used to verify the signature
-///         schema = MySchema,
+///         scheme = MyScheme,
 ///         // will be propagated to `#[near(contract_metadata(...))]`
 ///         metadata(
-///             standard(standard = "wallet-<SCHEMA>", version = "0.1.0"),
+///             standard(standard = "wallet-<SCHEME>", version = "0.1.0"),
 ///         ),
 ///     )]
-///     // `_` will be replaced by `WalletImpl<MySchema>`
+///     // `_` will be replaced by `WalletImpl<MyScheme>`
 ///     struct MyContract(_);
 /// }
 ///
-/// /// Signature schema used by the wallet contract variant.
-/// pub struct MySchema;
-/// impl SignatureSchema for MySchema {
+/// /// Signature scheme used by the wallet contract variant.
+/// pub struct MyScheme;
+/// impl SignatureScheme for MyScheme {
 ///     /// Verify the proof over the given on-chain message and return the commitment
 ///     /// authenticated by it.
 ///     fn verify_onchain_msg(msg: &OnchainMessage, proof: &[u8]) -> Option<Commitment> {
@@ -472,7 +472,7 @@ impl<S: SignatureSchema> From<State> for WalletImpl<S> {
 macro_rules! wallet {
     (
         #[wallet(
-            schema = $schema:ty,
+            scheme = $schema:ty,
             metadata($($metadata:meta),+ $(,)?) $(,)?
         )]
         $(#[$attrs:meta])*

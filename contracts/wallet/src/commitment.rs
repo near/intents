@@ -1,6 +1,6 @@
 /// A signer identity stored in [`State`](crate::State::commitment).
 ///
-/// Each [`SignatureSchema`](crate::SignatureSchema) defines how to derive this value from an
+/// Each [`SignatureScheme`](crate::SignatureScheme) defines how to derive this value from an
 /// authenticated proof.
 ///
 /// For example, committing to a hash of the public key lets the wallet initialize and accept

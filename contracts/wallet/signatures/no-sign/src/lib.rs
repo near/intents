@@ -1,7 +1,7 @@
 #[cfg(feature = "contract")]
 mod contract;
 
-use defuse_wallet::{Commitment, OnchainMessage, SignatureSchema, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, OnchainMessage, SignatureScheme, offchain::OffchainMessage};
 
 /// An extension-only wallet. No proof authenticates a [commitment](Commitment).
 /// Only enabled extensions can execute requests or authorize off-chain messages.
@@ -11,7 +11,7 @@ use defuse_wallet::{Commitment, OnchainMessage, SignatureSchema, offchain::Offch
 /// no effect on authentication.
 pub struct NoSign;
 
-impl SignatureSchema for NoSign {
+impl SignatureScheme for NoSign {
     #[inline]
     fn verify_onchain_msg(_: &OnchainMessage, _proof: &[u8]) -> Option<Commitment> {
         None

@@ -95,7 +95,7 @@ impl WalletBuilder {
     }
 
     /// Derive a [`Wallet`] from the [signer commitment](WalletSigner::commitment) and the
-    /// global contract ID for its [`SignatureSchema`].
+    /// global contract ID for its [`SignatureScheme`].
     ///
     /// NOTE: this itself does **not** create an account on NEAR. See
     /// [`.state_init()`](Wallet::state_init).
@@ -105,7 +105,7 @@ impl WalletBuilder {
         signer: impl WalletSigner<S, Error: StdError + Send + Sync + 'static> + 'static,
     ) -> Wallet
     where
-        S: SignatureSchema + 'static,
+        S: SignatureScheme + 'static,
     {
         let state_init = UniversalStateInit::V1(
             UniversalStateInitV1::default().with_code(code).with_data(
@@ -141,7 +141,7 @@ impl WalletBuilder {
 /// // 1. Generate keypair
 /// let signer = ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng));
 ///
-/// // 2. Build wallet for a specific signature schema
+/// // 2. Build wallet for a specific signature scheme
 /// let wallet = Wallet::new::<WalletEd25519>(WALLET_ED25519_GLOBAL_CONTRACT_ID, signer);
 ///
 /// // 3. Derive account ID
@@ -184,7 +184,7 @@ pub struct Wallet {
 impl Wallet {
     #[allow(clippy::doc_link_code)]
     /// Derive a wallet from the [signer commitment](WalletSigner::commitment)
-    /// and the global contract ID for its [`SignatureSchema`].
+    /// and the global contract ID for its [`SignatureScheme`].
     ///
     /// It is a shorthand for [`WalletBuilder::new()`](WalletBuilder::new)[`.build()`](WalletBuilder::build).
     #[inline]
@@ -193,7 +193,7 @@ impl Wallet {
         signer: impl WalletSigner<S, Error: StdError + Send + Sync + 'static> + 'static,
     ) -> Self
     where
-        S: SignatureSchema + 'static,
+        S: SignatureScheme + 'static,
     {
         WalletBuilder::new().build(code, signer)
     }
@@ -205,7 +205,7 @@ impl Wallet {
         signer: impl WalletSigner<S, Error: StdError + Send + Sync + 'static> + 'static,
     ) -> Self
     where
-        S: SignatureSchema + 'static,
+        S: SignatureScheme + 'static,
     {
         Self {
             account_id: account_id.into(),

@@ -6,7 +6,7 @@ use impl_tools::autoimpl;
 
 use crate::{WalletWebauthn, WalletWebauthnAlgorithm, WalletWebauthnProof};
 
-/// Mock [`WalletSigner`] for [`WalletWebauthn`] signature schema
+/// Mock [`WalletSigner`] for [`WalletWebauthn`] signature scheme
 #[autoimpl(Debug, Clone where S: trait)]
 pub struct MockWalletWebauthnSigner<
     A: WalletWebauthnAlgorithm,

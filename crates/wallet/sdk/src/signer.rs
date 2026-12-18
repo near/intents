@@ -6,34 +6,34 @@ use std::{
 };
 
 use async_trait::async_trait;
-use defuse_wallet::{Commitment, OnchainMessage, SignatureSchema, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, OnchainMessage, SignatureScheme, offchain::OffchainMessage};
 use impl_tools::autoimpl;
 
-/// A [`SignatureSchema`]-specific proof for a signed [on-chain](OnchainMessage) or
+/// A [`SignatureScheme`]-specific proof for a signed [on-chain](OnchainMessage) or
 /// [off-chain](OffchainMessage) message.
 pub type Proof = Vec<u8>;
 
-/// Signs [`OnchainMessage`] and [`OffchainMessage`] according to a [`SignatureSchema`].
+/// Signs [`OnchainMessage`] and [`OffchainMessage`] according to a [`SignatureScheme`].
 ///
 /// For usage, see [`Wallet`](crate::Wallet).
 #[trait_variant::make(Send)]
 #[autoimpl(for<T: ?Sized + trait> &T, &mut T, Box<T>, Arc<T>)]
-pub trait WalletSigner<S: SignatureSchema>: Sync {
+pub trait WalletSigner<S: SignatureScheme>: Sync {
     /// Signature error
     type Error: Debug + Display;
 
     /// Return the commitment used to derive the wallet address.
     ///
-    /// Both verification methods of [`SignatureSchema`] must return `Some` of this value for proofs
+    /// Both verification methods of [`SignatureScheme`] must return `Some` of this value for proofs
     /// produced by this signer.
     fn commitment(&self) -> Commitment;
 
-    /// Sign [`OnchainMessage`] according to [`SignatureSchema`] and return a proof ready to be
+    /// Sign [`OnchainMessage`] according to [`SignatureScheme`] and return a proof ready to be
     /// submitted to [`w_execute_signed(msg, proof)`](defuse_wallet::contract::Wallet::w_execute_signed)
     /// contract method or as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
     async fn sign_onchain_msg(&self, msg: &OnchainMessage) -> Result<Proof, Self::Error>;
 
-    /// Sign [`OffchainMessage`] according to [`SignatureSchema`] and return a
+    /// Sign [`OffchainMessage`] according to [`SignatureScheme`] and return a
     /// [proof](field@defuse_wallet::WalletAuthorization::Signature::proof).
     async fn sign_offchain_msg(&self, msg: &OffchainMessage) -> Result<Proof, Self::Error>;
 }
@@ -46,14 +46,14 @@ pub(crate) trait DynWalletSigner: Send + Sync {
 }
 
 #[allow(clippy::redundant_pub_crate)]
-pub(crate) struct SchemaWalletSigner<SS: SignatureSchema, S: WalletSigner<SS>> {
+pub(crate) struct SchemaWalletSigner<SS: SignatureScheme, S: WalletSigner<SS>> {
     signer: S,
     _schema: PhantomData<fn() -> SS>,
 }
 
 impl<SS, S> SchemaWalletSigner<SS, S>
 where
-    SS: SignatureSchema,
+    SS: SignatureScheme,
     S: WalletSigner<SS>,
 {
     #[inline]
@@ -68,7 +68,7 @@ where
 #[async_trait]
 impl<SS, S> DynWalletSigner for SchemaWalletSigner<SS, S>
 where
-    SS: SignatureSchema,
+    SS: SignatureScheme,
     S: WalletSigner<SS>,
     S::Error: StdError + Send + Sync + 'static,
 {

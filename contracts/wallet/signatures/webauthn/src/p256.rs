@@ -14,9 +14,8 @@ mod tests {
 
     use defuse_crypto::p256::p256::{ecdsa::SigningKey, elliptic_curve::Generate};
     use defuse_wallet::{
-        AccountId, Commitment, DEFAULT_TIMEOUT, Gas, NearPromise, NearToken, Request,
-        OnchainMessage, SignatureSchema, Timestamp, actions::FunctionCall,
-        offchain::OffchainMessage,
+        AccountId, Commitment, DEFAULT_TIMEOUT, Gas, NearPromise, NearToken, OnchainMessage,
+        Request, SignatureScheme, Timestamp, actions::FunctionCall, offchain::OffchainMessage,
     };
     use defuse_wallet_sdk::{MAINNET, WalletSigner};
     use defuse_webauthn::IgnoreUserVerification;

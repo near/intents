@@ -55,7 +55,7 @@ is fixed at the time of a deployment. Each variant is deployed as a
 
 Each wallet stores a **32-byte signer commitment** at initialization.
 For both signed on-chain messages and [NEP-641](https://github.com/near/NEPs/blob/master/neps/nep-0641.md)
-off-chain authorizations, the signature schema verifies the proof and returns the
+off-chain authorizations, the signature scheme verifies the proof and returns the
 commitment it authenticated. The wallet accepts only a match with its stored
 commitment.
 

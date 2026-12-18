@@ -3,18 +3,18 @@ use defuse_crypto::{
     ed25519::{Ed25519, ed25519_dalek},
 };
 use defuse_wallet::Commitment;
-use defuse_wallet_sdk::{Proof, OnchainMessage, WalletSigner};
+use defuse_wallet_sdk::{OnchainMessage, Proof, WalletSigner};
 
 use crate::{Ed25519Proof, WalletEd25519};
 
-/// Signer wrapper for [`WalletEd25519`] signature schema.
+/// Signer wrapper for [`WalletEd25519`] signature scheme.
 ///
 /// # Examples
 ///
 /// ```rust
 /// # use defuse_wallet_ed25519::crypto::ed25519::ed25519_dalek;
 /// use defuse_wallet_ed25519::{WalletEd25519, WalletEd25519Signer};
-/// use defuse_wallet_sdk::{Request, SignatureSchema, Wallet, WalletSigner};
+/// use defuse_wallet_sdk::{Request, SignatureScheme, Wallet, WalletSigner};
 /// # use defuse_wallet_sdk::GlobalContractId;
 /// # use hex_literal::hex;
 /// use rand::{rand_core::UnwrapErr, rngs::SysRng};
@@ -97,7 +97,7 @@ impl WalletSigner<WalletEd25519> for ed25519_dalek::SigningKey {
 mod tests {
     use defuse_crypto::ed25519::ed25519_dalek;
     use defuse_wallet::{
-        AccountId, DEFAULT_TIMEOUT, Request, SignatureSchema, Timestamp, offchain::OffchainMessage,
+        AccountId, DEFAULT_TIMEOUT, Request, SignatureScheme, Timestamp, offchain::OffchainMessage,
     };
     use defuse_wallet_sdk::MAINNET;
     use rand::{rand_core::UnwrapErr, rngs::SysRng};
