@@ -152,7 +152,7 @@ mod tests {
             "3dedecfbde9e59cebdc7f9bcca1de1fd52bcc2fa0512ea41d7f12e430bbf2dc58b70c5fc8ceeadd21d70540172b977b1f631776102ea79f858cc039c6ef0870e"
         )
     )]
-    fn verify_ok(
+    fn verify_onchain_msg(
         #[case] commitment: impl Into<Commitment>,
         #[case] msg: OnchainMessage,
         #[case] proof: impl AsRef<[u8]>,

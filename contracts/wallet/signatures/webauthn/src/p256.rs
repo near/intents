@@ -65,7 +65,7 @@ mod tests {
             "1230531a1b805b28925e4005898e7e7c64003c01c7664433ef22a15949c05f58"
         )
     )]
-    fn verify_ok(
+    fn verify_onchain_msg(
         #[case] commitment: impl Into<Commitment>,
         #[case] msg: OnchainMessage,
         #[case] proof: &[u8],
@@ -78,7 +78,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn verify_request() {
+    async fn sign_verify_onchain_msg() {
         let signer = MockWalletWebauthnSigner::new(SigningKey::generate_from_rng(&mut rng()));
 
         let msg = OnchainMessage {
@@ -103,7 +103,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn verify_offchain() {
+    async fn sign_verify_offchain_msg() {
         let signer = MockWalletWebauthnSigner::new(SigningKey::generate_from_rng(&mut rng()));
         let msg = OffchainMessage::new("signer.near".parse::<AccountId>().unwrap(), "payload");
         let proof = WalletSigner::<S>::sign_offchain_msg(&signer, &msg)
