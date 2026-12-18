@@ -26,7 +26,7 @@ use crate::{Ed25519Proof, WalletEd25519};
 /// let signer = WalletEd25519Signer(ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng)));
 /// let wallet = Wallet::new(GLOBAL_CONTRACT_ID, signer.clone());
 ///
-/// let signed = wallet.sign(Request::new()).await?;
+/// let signed = wallet.sign_onchain_msg(Request::new()).await?;
 ///
 /// assert_eq!(
 ///     WalletEd25519::verify_onchain_msg(&signed.msg, &signed.proof),

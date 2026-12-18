@@ -49,6 +49,8 @@ mod tests {
                 .into(),
         },
         &hex!(
+            // P-256 compressed public_key
+            "02c0cad83d84b6bf228366971ddcb1738b9af862c64446a9feea85964743a5b390"
             // authenticator_data
             "2500000049960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba"
             "831d97631d00000000"
@@ -58,8 +60,6 @@ mod tests {
             "4d434256624e364f4869467965435f395a3355222c226f726967696e223a2268"
             "7474703a2f2f6c6f63616c686f73743a35313733222c2263726f73734f726967"
             "696e223a66616c73657d"
-            // public_key
-            "02c0cad83d84b6bf228366971ddcb1738b9af862c64446a9feea85964743a5b390"
             // P-256 signature (r || s)
             "47b3d7f1b7a1c4515f6bc87f78ca1749781c8ffa72ce550316898df1803ed50d"
             "1230531a1b805b28925e4005898e7e7c64003c01c7664433ef22a15949c05f58"
