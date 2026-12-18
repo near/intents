@@ -303,7 +303,7 @@ impl Wallet {
     /// [effective account ID](Self::account_id), and act on behalf of it.
     ///
     /// This will automatically wrap all future signed [onchain](Self::sign_onchain_msg) and
-    /// [offchain](Self::sign_offchain_msg) to funnel them through the extension, so that:
+    /// [offchain](Self::sign_offchain_msg) messages to funnel them through the extension, so that:
     ///
     /// * target on-chain [internal operations](field@Request::internal) are applied on the
     ///   extension wallet

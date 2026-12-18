@@ -27,7 +27,7 @@ impl WalletEd25519 {
         Commitment::digest::<Sha3_256>(public_key)
     }
 
-    /// Verify a borsh-encoded [`Ed25519Proof`] against raw hash
+    /// Verify a borsh-encoded [`Ed25519Proof`] over the raw hash
     #[inline]
     fn verify_hash(hash: &[u8; 32], proof: &[u8]) -> Option<Commitment> {
         let Ed25519Proof {

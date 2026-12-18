@@ -33,7 +33,7 @@ where
         Commitment::digest_borsh::<Sha3_256>(public_key)
     }
 
-    /// Verify a borsh-encoded [`WalletWebauthnProof<A>`] against raw hash
+    /// Verify a borsh-encoded [`WalletWebauthnProof<A>`] over the raw hash
     fn verify_hash(hash: &[u8; 32], proof: &[u8]) -> Option<Commitment> {
         let WalletWebauthnProof::<A> {
             assertion,

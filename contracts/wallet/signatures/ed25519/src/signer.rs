@@ -105,7 +105,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn verify_request() {
+    async fn sign_verify_onchain_msg() {
         let signer =
             WalletEd25519Signer(ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng)));
 
@@ -127,7 +127,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn verify_offchain() {
+    async fn sign_verify_offchain_msg() {
         let signer = WalletEd25519Signer(ed25519_dalek::SigningKey::from_bytes(&[1; 32]));
         let msg = OffchainMessage::new("signer.near".parse::<AccountId>().unwrap(), "payload");
         let proof = signer.sign_offchain_msg(&msg).await.unwrap();
