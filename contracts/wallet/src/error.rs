@@ -25,8 +25,11 @@ pub enum ContractError {
     #[error("invalid path")]
     InvalidPath,
 
-    #[error("invalid signature")]
-    InvalidSignature,
+    #[error("invalid proof")]
+    InvalidProof,
+
+    #[error("invalid message")]
+    InvalidMessage,
 
     #[error("invalid signer_id: {0}")]
     InvalidSignerId(AccountId),

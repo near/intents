@@ -3,20 +3,18 @@ mod contract;
 
 use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, offchain::OffchainMessage};
 
-/// [`SignatureSchema`] which always rejects the signature.
-///
-/// This can be useful to deploy "1-of-M multisig"/"fan-out" wallet, where
-/// extensions are defined at the initialization stage (i.e. `state_init`).
-/// So only extensions can execute requests via `w_execute_extension()`.
+/// An extension-only wallet. No proof authenticates a [commitment](Commitment).
+/// Only enabled extensions can execute requests or authorize off-chain messages.
 pub struct NoSign;
 
 impl SignatureSchema for NoSign {
     #[inline]
-    fn verify_request_msg(_: &RequestMessage, _: &[u8]) -> Option<Commitment> {
+    fn verify_request_msg(_: &RequestMessage, _proof: &[u8]) -> Option<Commitment> {
         None
     }
+
     #[inline]
-    fn verify_offchain_msg(_: &OffchainMessage, _: &[u8]) -> Option<Commitment> {
+    fn verify_offchain_msg(_: &OffchainMessage, _proof: &[u8]) -> Option<Commitment> {
         None
     }
 }

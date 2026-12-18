@@ -14,40 +14,52 @@ use defuse_crypto::{
 use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, offchain::OffchainMessage};
 use near_digest::sha3::Sha3_256;
 
-// TODO: CurveSchema<C>, store only public key hash?
-/// Simple [`Ed25519`] wallet [signature schema](SignatureSchema)
-/// over [canonical request hash](RequestMessage::hash).
+/// Verifies an [`Ed25519`] signature over the canonical hash of an
+/// [on-chain request](RequestMessage::hash) or [off-chain message](OffchainMessage::hash).
+/// The borsh-encoded [`Ed25519Proof`] supplies the public key;
+/// the wallet stores only its SHA3-256 hash.
 pub struct WalletEd25519;
 
 impl WalletEd25519 {
+    /// Compute the SHA3-256 commitment to the raw 32-byte public key.
     #[inline]
-    fn verify(msg: &[u8], proof: &[u8]) -> Option<Commitment> {
+    pub(crate) fn commit_to(public_key: &Ed25519PublicKey) -> Commitment {
+        Commitment::digest::<Sha3_256>(public_key)
+    }
+
+    /// Verify a borsh-encoded [`Ed25519Proof`] against raw bytes
+    #[inline]
+    fn verify_hash(hash: &[u8; 32], proof: &[u8]) -> Option<Commitment> {
         let Ed25519Proof {
             public_key,
             signature,
         } = borsh::from_slice(proof).ok()?;
 
-        Ed25519::verify(&(&public_key).try_into().ok()?, msg, &signature.into())
-            .then_some(public_key)
-            .map(Commitment::digest::<Sha3_256>)
+        Ed25519::verify(&public_key.try_into().ok()?, hash, &signature.into())
+            .then(|| Self::commit_to(&public_key))
     }
 }
 
 impl SignatureSchema for WalletEd25519 {
     #[inline]
     fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment> {
-        Self::verify(&msg.hash(), proof)
+        Self::verify_hash(&msg.try_hash().ok()?, proof)
     }
 
     #[inline]
     fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment> {
-        Self::verify(&msg.hash(), proof)
+        Self::verify_hash(&msg.try_hash().ok()?, proof)
     }
 }
 
+/// Borsh-encoded proof for [`WalletEd25519`]: the 32-byte public key followed by
+/// the 64-byte signature over the canonical hash of an
+/// [on-chain request](RequestMessage::hash) or [off-chain message](OffchainMessage::hash).
 #[derive(Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
 pub struct Ed25519Proof {
+    /// Public key
     pub public_key: Ed25519PublicKey,
+    /// Signature
     pub signature: Ed25519Signature,
 }
 

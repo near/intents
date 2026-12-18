@@ -40,9 +40,7 @@ impl Contract {
             // Add self as the only extension
             .with_extensions([env::current_account_id()]);
 
-        // Disable signature verification completely,
-        // so that accidently removing self from extensions
-        // would result into lockout error.
+        // Require at least one extension so removing the last one fails the lockout check.
         s.signature_enabled = false;
 
         Self(s.into())

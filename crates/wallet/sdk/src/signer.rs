@@ -9,11 +9,10 @@ use async_trait::async_trait;
 use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, offchain::OffchainMessage};
 use impl_tools::autoimpl;
 
-/// A proof for [`w_execute_signed(msg, proof)`](defuse_wallet::contract::Wallet::w_execute_signed)
+/// A [`SignatureSchema`]-specific proof for a signed request or off-chain authorization.
 pub type Proof = Vec<u8>;
 
-/// A signer that can sign [`RequestMessage`] according to specific
-/// [`SignatureSchema`].
+/// Signs [`RequestMessage`] and [`OffchainMessage`] according to a [`SignatureSchema`].
 ///
 /// For usage, see [`Wallet`](crate::Wallet).
 #[trait_variant::make(Send)]
@@ -22,7 +21,10 @@ pub trait WalletSigner<S: SignatureSchema>: Sync {
     /// Signature error
     type Error: Debug + Display;
 
-    /// Returns public key of the signer.
+    /// Return the commitment used to derive the wallet address.
+    ///
+    /// Both verification methods of [`SignatureSchema`] must return `Some` of this value for proofs
+    /// produced by this signer.
     fn commitment(&self) -> Commitment;
 
     /// Sign [`RequestMessage`] according to [`SignatureSchema`] and return a proof ready to be

@@ -339,6 +339,11 @@ impl OffchainMessage {
     /// SHA3_256(b"NEAR_NEP641_OFFCHAIN_MESSAGE/V1" || borsh(msg))
     /// ```
     ///
+    /// # Panics
+    ///
+    /// Panics if the message cannot be Borsh-encoded. Use [`Self::try_hash`]
+    /// for untrusted messages.
+    ///
     /// # Examples
     ///
     /// ```rust
@@ -360,14 +365,19 @@ impl OffchainMessage {
     #[cfg(all(feature = "digest", feature = "borsh"))]
     #[inline]
     pub fn hash(&self) -> [u8; 32] {
+        self.try_hash().expect("borsh: failed to serialize")
+    }
+
+    /// Compute the [canonical hash](Self::hash), returning an error if the
+    /// message cannot be borsh-encoded (e.g. `timestamp` is before the Unix epoch).
+    #[cfg(all(feature = "digest", feature = "borsh"))]
+    pub fn try_hash(&self) -> borsh::io::Result<[u8; 32]> {
         use digest_io::IoWrapper;
         use near_digest::{Digest, sha3::Sha3_256};
 
         let mut hasher = IoWrapper(Sha3_256::new_with_prefix(Self::DOMAIN_SEPARATOR));
-        // serialize directly to hasher
-        ::borsh::to_writer(&mut hasher, self).expect("borsh: failed to serialize");
-
-        hasher.0.finalize().into()
+        borsh::to_writer(&mut hasher, self)?;
+        Ok(hasher.0.finalize().into())
     }
 
     /// Deterministically convert this message into NEP-413 payload, with optional callback URL.

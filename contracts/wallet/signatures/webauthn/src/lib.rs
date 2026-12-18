@@ -16,9 +16,10 @@ use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, offchain::Offch
 use defuse_webauthn::{Algorithm, UserVerification, Webauthn, WebauthnAssertion};
 use near_digest::sha3::Sha3_256;
 
-/// Webauthn wallet [signature schema](SignatureSchema).
-///
-/// See [`Webauthn`] for more.
+/// Verifies a [`Webauthn`] assertion using the canonical hash of an
+/// [on-chain](RequestMessage::hash) or [off-chain](OffchainMessage::hash) message
+/// as the challenge. The borsh-encoded [`WalletWebauthnProof`] supplies the credential's
+/// public key; the wallet stores only its SHA3-256 hash.
 pub struct WalletWebauthn<A: Algorithm, UV: UserVerification>(PhantomData<Webauthn<A, UV>>);
 
 impl<A, UV> WalletWebauthn<A, UV>
@@ -26,20 +27,24 @@ where
     A: WalletWebauthnAlgorithm,
     UV: UserVerification,
 {
-    fn verify(msg: &[u8], proof: &[u8]) -> Option<Commitment> {
+    /// Compute the SHA3-256 commitment to the Borsh encoding of the credential's public key.
+    #[inline]
+    pub(crate) fn commit_to(public_key: &A::PublicKey) -> borsh::io::Result<Commitment> {
+        Commitment::digest_borsh::<Sha3_256>(public_key)
+    }
+
+    fn verify_hash(hash: &[u8; 32], proof: &[u8]) -> Option<Commitment> {
         let WalletWebauthnProof::<A> {
             assertion,
             public_key,
             signature,
         } = borsh::from_slice(proof).ok()?;
 
-        // commit to hash of the public key
-        let commitment =
-            Commitment::digest_borsh::<Sha3_256>(&public_key).expect("borsh: serialization failed");
+        let commitment = Self::commit_to(&public_key).ok()?;
 
         Webauthn::<A, UV>::verify(
             &public_key.try_into().ok()?,
-            msg,
+            hash,
             &assertion,
             &signature.try_into().ok()?,
         )
@@ -47,12 +52,7 @@ where
     }
 }
 
-// Verify `msg.hash()` according to webauthn spec.
-//
-// We use `msg.hash()` as the challenge, since:
-// * Authenticators are general-purpose signers and they usually
-//   implement blind singing.
-// * This reduces length of the `proof` submitted on-chain.
+// A fixed-size challenge keeps the proof small even for large requests.
 impl<A, UV> SignatureSchema for WalletWebauthn<A, UV>
 where
     A: WalletWebauthnAlgorithm,
@@ -60,12 +60,12 @@ where
 {
     #[inline]
     fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment> {
-        Self::verify(&msg.hash(), proof)
+        Self::verify_hash(&msg.try_hash().ok()?, proof)
     }
 
     #[inline]
     fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment> {
-        Self::verify(&msg.hash(), proof)
+        Self::verify_hash(&msg.try_hash().ok()?, proof)
     }
 }
 

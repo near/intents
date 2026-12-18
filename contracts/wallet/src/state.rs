@@ -19,17 +19,19 @@ pub const DEFAULT_SUBWALLET_ID: u32 = 0;
     derive(::borsh::BorshSerialize, ::borsh::BorshDeserialize),
     cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))
 )]
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "fmt", derive(Debug))]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct State {
     /// Whether authentication by signature is allowed.
     pub signature_enabled: bool,
 
-    /// Subwallet id: enables a single public key to have multiple different
-    /// wallet-contracts.
+    /// Subwallet id: enables a single [`commitment`](field@Self::commitment) to have multiple
+    /// different wallet-contracts.
     pub subwallet_id: u32,
 
-    /// Commitment to the public key of the signer, to be verified by
-    /// [`SignatureSchema`](crate::SignatureSchema)
+    /// The commitment that [`SignatureSchema`](crate::SignatureSchema) must authenticate for a
+    /// signed [on-chain](crate::RequestMessage) or [off-chain](crate::offchain::OffchainMessage)
+    /// message.
     pub commitment: Commitment,
 
     /// Set of used timeout-based nonces.
@@ -40,7 +42,7 @@ pub struct State {
 }
 
 impl State {
-    /// Create a default state with given public key.
+    /// Create a wallet state with the given signer commitment.
     #[must_use]
     #[inline]
     pub const fn new(commitment: Commitment) -> Self {
@@ -53,9 +55,8 @@ impl State {
         }
     }
 
-    /// Set given `subwallet_id` instead of the [default](`DEFAULT_SUBWALLET_ID`) one.
-    /// This can be used to derive multiple wallet-contract instances
-    /// from a single public key.
+    /// Override [`DEFAULT_SUBWALLET_ID`] to derive a different wallet address
+    /// without changing the signer commitment.
     #[must_use]
     #[inline]
     pub const fn with_subwallet_id(mut self, subwallet_id: u32) -> Self {

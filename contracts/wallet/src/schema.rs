@@ -2,23 +2,19 @@ use defuse_nep641::OffchainMessage;
 
 use crate::{Commitment, RequestMessage};
 
-/// Signature schema used by [`Wallet`](crate::contract::Wallet) contract
-/// variant.
+/// Defines how a wallet variant authenticates on-chain and off-chain messages.
 ///
-/// By design, each wallet contract variant implements its own schema and
-/// gets deployed separately.
+/// Return `None` for malformed or invalid proofs. On success, derive the
+/// commitment from the identity that actually authorized the message.
+///
+/// A valid proof alone does not authorize a request. The caller must compare
+/// the result with [`Some(wallet.commitment)`](crate::State::commitment);
 pub trait SignatureSchema {
-    /// Verify the proof over the given on-chain message and return
-    /// the commitment authenticated by it.
-    ///
-    /// The caller MUST check that the returned commitment is authorized.
-    #[must_use = "check if verification passed"]
+    /// Verify an on-chain request and return the commitment to the authenticated identity.
+    #[must_use = "compare the result with Some(wallet.commitment)"]
     fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment>;
 
-    /// Verify the proof over the given off-chain message and return
-    /// the commitment authenticated by it.
-    ///
-    /// The caller MUST check that the returned commitment is authorized.
-    #[must_use = "check if verification passed"]
+    /// Verify an off-chain message and return the commitment to the authenticated identity.
+    #[must_use = "compare the result with Some(wallet.commitment)"]
     fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment>;
 }

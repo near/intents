@@ -34,7 +34,7 @@ pub const MAINNET: &str = "mainnet";
 const BLOCKCHAIN_LAG: Duration = Duration::from_mins(1);
 
 /// Builder for [`Wallet`]
-#[must_use = "`.build()` the signer"]
+#[must_use = "`.build()` the wallet"]
 #[derive(Debug)]
 pub struct WalletBuilder {
     subwallet_id: u32,
@@ -60,9 +60,8 @@ impl WalletBuilder {
         }
     }
 
-    /// Set a custom `subwallet_id` instead of [default](DEFAULT_SUBWALLET_ID) one.
-    /// This can be used to derive multiple wallet-contract instances
-    /// from a single public key.
+    /// Override [`DEFAULT_SUBWALLET_ID`] to derive a different wallet address
+    /// from the same signer commitment.
     #[inline]
     pub const fn subwallet_id(mut self, subwallet_id: u32) -> Self {
         self.subwallet_id = subwallet_id;
@@ -95,9 +94,8 @@ impl WalletBuilder {
         self
     }
 
-    /// Derive and build a [`Wallet`] handle for a wallet instance by signer's public key
-    /// and an ID of (globally deployed) contract code for wallet variant implementing
-    /// this [`SignatureSchema`].
+    /// Derive a [`Wallet`] from the [signer commitment](WalletSigner::commitment) and the
+    /// global contract ID for its [`SignatureSchema`].
     ///
     /// NOTE: this itself does **not** create an account on NEAR. See
     /// [`.state_init()`](Wallet::state_init).
@@ -149,7 +147,7 @@ impl WalletBuilder {
 /// // 3. Derive account ID
 /// println!("wallet: {}", wallet.account_id());
 /// ```
-#[derive(Clone)] // TODO: #[derive(Debug)]
+#[derive(Clone)]
 pub struct Wallet {
     /// Real account ID
     account_id: AccountId,
@@ -164,9 +162,7 @@ pub struct Wallet {
     pays_for_gas: bool,
     /// Fixed _maximum_ timeout for [`RequestMessage`]s.
     timeout: Duration,
-    /// Semi-sequential nonces
-    // TODO: expose an option to use incremental nonces or even to re-sign with a specific nonce,
-    // e.g. to cancel currently failing request before its deadline?
+    /// Semi-sequential nonces shared by clones on the same chain.
     nonces: Arc<ConcurrentNonces>,
 
     /// Signer
@@ -187,8 +183,8 @@ pub struct Wallet {
 
 impl Wallet {
     #[allow(clippy::doc_link_code)]
-    /// Derive a new wallet instance from signer's public key and an ID of (globally deployed)
-    /// contract code for wallet variant implementing this [`SignatureSchema`].
+    /// Derive a wallet from the [signer commitment](WalletSigner::commitment)
+    /// and the global contract ID for its [`SignatureSchema`].
     ///
     /// It is a shorthand for [`WalletBuilder::new()`](WalletBuilder::new)[`.build()`](WalletBuilder::build).
     #[inline]
@@ -464,6 +460,9 @@ impl Wallet {
     ///
     /// Use [`.pay_for_gas()`](Self::pay_for_gas) to opt-in or opt-out from gas payment explicitly.
     ///
+    /// This method allocates a fresh semi-sequential nonce. To supply your own nonce,
+    /// construct a [`RequestMessage`] and sign via [`WalletSigner::sign_request_msg`] directly.
+    ///
     /// If the configured [extension chain](Self::as_extension_chain) is non-empty, the request
     /// is wrapped to go through it before signing. The wallet account itself might **not** be
     /// initialized yet. See [`.state_init()`](Wallet::state_init).
@@ -697,9 +696,8 @@ const _: () = {
                 .expect("client is not configured, use `with_client()` to set one")
         }
 
-        /// Check if [real account ID](Self::real_account_id) is initialized on-chain.
+        /// Check only the real account: [`Self::initialize`] rejects extension chains.
         async fn check_initialized(&self) -> Result<bool> {
-            // TODO: check all accounts, including existence of extension chain...?
             let initialized = match self
                 .client()
                 .rpc()
@@ -721,7 +719,7 @@ const _: () = {
             Ok(initialized)
         }
 
-        /// Initialize [real account ID](Self::real_account_id) by sending empty [`Request`].
+        /// Initialize the [real account ID](Self::real_account_id) by signing an empty [`Request`].
         ///
         /// # Panics
         ///

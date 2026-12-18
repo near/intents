@@ -1,10 +1,9 @@
 use defuse_crypto::{
     Signer,
-    ed25519::{Ed25519, Ed25519PublicKey, ed25519_dalek},
+    ed25519::{Ed25519, ed25519_dalek},
 };
 use defuse_wallet::Commitment;
 use defuse_wallet_sdk::{Proof, RequestMessage, WalletSigner};
-use near_digest::sha3::Sha3_256;
 
 use crate::{Ed25519Proof, WalletEd25519};
 
@@ -29,9 +28,9 @@ use crate::{Ed25519Proof, WalletEd25519};
 ///
 /// let signed = wallet.sign(Request::new()).await?;
 ///
-/// assert!(
-///     WalletEd25519::verify_request_msg(&signer.commitment(), &signed.msg, &signed.proof),
-///     "signer produced invalid signature",
+/// assert_eq!(
+///     WalletEd25519::verify_request_msg(&signed.msg, &signed.proof),
+///     Some(signer.commitment()),
 /// );
 /// # Ok::<_, Box<dyn core::error::Error>>(()) }).unwrap();
 /// ```
@@ -59,8 +58,7 @@ where
 
     #[inline]
     fn commitment(&self) -> Commitment {
-        let pk = Ed25519PublicKey::from(self.0.public_key());
-        Commitment::digest::<Sha3_256>(pk)
+        WalletEd25519::commit_to(&self.0.public_key().into())
     }
 
     async fn sign_request_msg(&self, msg: &RequestMessage) -> Result<Proof, Self::Error> {
@@ -98,14 +96,16 @@ impl WalletSigner<WalletEd25519> for ed25519_dalek::SigningKey {
 #[cfg(test)]
 mod tests {
     use defuse_crypto::ed25519::ed25519_dalek;
-    use defuse_wallet::{DEFAULT_TIMEOUT, Request, SignatureSchema, Timestamp};
+    use defuse_wallet::{
+        AccountId, DEFAULT_TIMEOUT, Request, SignatureSchema, Timestamp, offchain::OffchainMessage,
+    };
     use defuse_wallet_sdk::MAINNET;
     use rand::{rand_core::UnwrapErr, rngs::SysRng};
 
     use super::*;
 
     #[tokio::test]
-    async fn sign_verify_ok() {
+    async fn verify_request() {
         let signer =
             WalletEd25519Signer(ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng)));
 
@@ -119,14 +119,21 @@ mod tests {
             request: Request::new(),
         };
 
-        let proof = WalletSigner::<WalletEd25519>::sign_request_msg(&signer, &msg)
-            .await
-            .unwrap();
-
+        let proof = signer.sign_request_msg(&msg).await.unwrap();
         assert_eq!(
             WalletEd25519::verify_request_msg(&msg, &proof),
-            Some(WalletSigner::<WalletEd25519>::commitment(&signer)),
-            "signer produced invalid signature"
+            Some(signer.commitment()),
+        );
+    }
+
+    #[tokio::test]
+    async fn verify_offchain() {
+        let signer = WalletEd25519Signer(ed25519_dalek::SigningKey::from_bytes(&[1; 32]));
+        let msg = OffchainMessage::new("signer.near".parse::<AccountId>().unwrap(), "payload");
+        let proof = signer.sign_offchain_msg(&msg).await.unwrap();
+        assert_eq!(
+            WalletEd25519::verify_offchain_msg(&msg, &proof),
+            Some(signer.commitment()),
         );
     }
 }

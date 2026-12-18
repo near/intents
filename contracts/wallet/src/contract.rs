@@ -1,7 +1,7 @@
 //! This module contains [`Wallet`] contract interface definition and its
 //! [reference implementation](WalletImpl).
 //!
-//! [`ext_wallet`] module provies a typed API for third-party contracts
+//! [`ext_wallet`] provides a typed API for third-party contracts
 //! (e.g. extensions) to construct cross-contract calls (i.e. promises)
 //! to wallet contracts.
 //!
@@ -25,7 +25,7 @@ use crate::{
 
 pub type Result<T, E = Error> = ::core::result::Result<T, E>;
 
-/// Wallet contract interface.
+/// Common interface for all wallet variants.
 ///
 /// See:
 /// * [`wallet!`](macro@crate::wallet) macro to define and implement wallet
@@ -33,7 +33,6 @@ pub type Result<T, E = Error> = ::core::result::Result<T, E>;
 /// * [`ext_wallet`] to construct typed cross-contract calls (i.e. promises)
 ///   to wallet contracts from third-party contracts (e.g. extensions)
 /// * [crate documentation](crate) for an overview of Wallet Contracts
-// TODO: split in separate simple traits?
 #[ext_contract(ext_wallet)]
 pub trait Wallet {
     /// Execute a signed request message.
@@ -46,8 +45,8 @@ pub trait Wallet {
     ///   [`env::current_account_id()`](near_sdk::env::current_account_id)
     /// * [`msg.nonce`](RequestMessage::nonce) is already used, expired or
     ///   from the future
-    /// * `proof` is [invalid](SignatureSchema::verify_request_msg) or signature is
-    ///   [currently disabled](WalletOp::SetSignatureMode)
+    /// * `proof` does not authenticate the [wallet commitment](Self::w_commitment)
+    ///   or signatures are [currently disabled](WalletOp::SetSignatureMode)
     fn w_execute_signed(&mut self, msg: RequestMessage, proof: Base64VecU8);
 
     /// Execute a request from an [enabled extension](WalletOp::AddExtension).
@@ -66,8 +65,7 @@ pub trait Wallet {
     /// Returns whether authentication by signature is currently allowed.
     fn w_is_signature_allowed(&self) -> bool;
 
-    /// Returns a string representation of the wallet's public key
-    /// (or other authentication identity).
+    /// Returns the [signer commitment](State::commitment).
     fn w_commitment(&self) -> Commitment;
 
     /// Returns whether an extension with given `account_id` is currently
@@ -204,12 +202,11 @@ where
             .nonces
             .commit(msg.nonce, msg.created_at, msg.timeout)?;
 
-        // verify proof and check commitment
-        if S::verify_request_msg(&msg, proof).is_none_or(|c| c != self.state.commitment) {
-            return Err(Error::InvalidSignature);
+        if S::verify_request_msg(&msg, &proof) != Some(self.state.commitment) {
+            return Err(Error::InvalidProof);
         }
 
-        let hash = msg.hash();
+        let hash = msg.try_hash().map_err(|_| Error::InvalidMessage)?;
         WalletEvent::SignedRequest { hash }.emit();
 
         self.execute_request(msg.request, &Actor::SignedRequest(hash))
@@ -391,9 +388,8 @@ where
                     return Err(Error::FromTheFuture);
                 }
 
-                // verify proof and check commitment
-                if S::verify_offchain_msg(&msg, &proof).is_none_or(|c| c != self.state.commitment) {
-                    return Err(Error::InvalidSignature);
+                if S::verify_offchain_msg(&msg, &proof) != Some(self.state.commitment) {
+                    return Err(Error::InvalidProof);
                 }
 
                 // authorize the payload
@@ -436,7 +432,6 @@ impl<S: SignatureSchema> From<State> for WalletImpl<S> {
 /// ```rust
 /// # use core::fmt::{self, Display};
 /// use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, wallet, offchain::OffchainMessage};
-/// use near_sdk::near;
 ///
 /// // Define the contract struct and impl
 /// wallet! {
@@ -455,18 +450,14 @@ impl<S: SignatureSchema> From<State> for WalletImpl<S> {
 /// /// Signature schema used by the wallet contract variant.
 /// pub struct MySchema;
 /// impl SignatureSchema for MySchema {
-///     /// Verify the proof over the given on-chain message and return
-///     /// the commitment authenticated by it.
-///     ///
-///     /// The caller MUST check that the returned commitment is authorized.
+///     /// Verify the proof over the given on-chain message and return the commitment
+///     /// authenticated by it.
 ///     fn verify_request_msg(msg: &RequestMessage, proof: &[u8]) -> Option<Commitment> {
 ///         todo!("verify `proof` over `msg`")
 ///     }
 ///
-///    /// Verify the proof over the given off-chain message and return
-///     /// the commitment authenticated by it.
-///     ///
-///     /// The caller MUST check that the returned commitment is authorized.
+///     /// Verify the proof over the given off-chain message and return the commitment
+///     /// authenticated by it.
 ///     fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment> {
 ///         todo!("verify `proof` over `msg`")
 ///     }
@@ -518,7 +509,7 @@ macro_rules! wallet {
                 self.0.w_execute_extension(request);
             }
 
-            /// Returns `subwallet_id.
+            /// Returns `subwallet_id`.
             fn w_subwallet_id(&self) -> ::core::primitive::u32 {
                 self.0.w_subwallet_id()
             }
@@ -528,8 +519,7 @@ macro_rules! wallet {
                 self.0.w_is_signature_allowed()
             }
 
-            /// Returns a string representation of the wallet's public key
-            /// (or other authentication identity).
+            /// Returns the wallet's signer commitment.
             fn w_commitment(&self) -> $crate::Commitment {
                 self.0.w_commitment()
             }

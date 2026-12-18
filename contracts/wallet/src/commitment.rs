@@ -1,6 +1,12 @@
-/// Commitment to the public key
-// TODO: docs
-// TODO: #[must_use]?
+/// A signer identity stored in [`State`](crate::State::commitment).
+///
+/// Each [`SignatureSchema`](crate::SignatureSchema) defines how to derive this value from an
+/// authenticated proof.
+///
+/// For example, committing to a hash of the public key lets the wallet initialize and accept
+/// [extension requests](crate::contract::Wallet::w_execute_extension) without publishing the key.
+/// Anyone who sees a proof containing the key learns it.
+#[must_use]
 #[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]
 #[cfg_attr(
     feature = "serde",
@@ -42,7 +48,8 @@ const _: () = {
     use near_digest::{Digest, digest::consts::U32};
 
     impl Commitment {
-        // TODO: docs
+        /// Hash the exact bytes of `data` with the 32-byte digest `D`.
+        /// No length prefix or domain separator is added.
         #[inline]
         pub fn digest<D>(data: impl AsRef<[u8]>) -> Self
         where
@@ -59,20 +66,30 @@ const _: () = {
         use near_digest::{FixedOutput, HashMarker};
 
         impl Commitment {
-            // TODO: docs
+            /// Hash the Borsh encoding of `value` with `D` without allocating an
+            /// intermediate buffer. Returns an error if serialization fails.
             #[inline]
             pub fn digest_borsh<D>(value: impl BorshSerialize) -> io::Result<Self>
             where
                 D: FixedOutput<OutputSize = U32> + Default + HashMarker,
             {
                 let mut hasher = IoWrapper(D::new());
-                // serialize directly to hasher
                 borsh::to_writer(&mut hasher, &value)?;
                 Ok(Self(hasher.0.finalize().into()))
             }
         }
     };
 };
+
+/// Error parsing a base58-encoded [`Commitment`].
+#[cfg(feature = "fmt")]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ParseCommitmentError {
+    #[error("base58: {0}")]
+    Base58(#[from] bs58::decode::Error),
+    #[error("expected a 32-byte commitment")]
+    InvalidLength,
+}
 
 #[cfg(feature = "fmt")]
 const _: () = {
@@ -91,21 +108,27 @@ const _: () = {
     impl Display for Commitment {
         #[inline]
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str(&bs58::encode(&self.0).into_string())
+            f.write_str(&bs58::encode(self.0).into_string())
         }
     }
 
     impl TryFrom<&str> for Commitment {
-        type Error = bs58::decode::Error;
+        type Error = ParseCommitmentError;
 
         #[inline]
         fn try_from(s: &str) -> Result<Self, Self::Error> {
-            checked_base58_decode_array(s).map(Self)
+            let mut bytes = [0; 32];
+            // `into_array_const` silently zero-pads short inputs.
+            match bs58::decode(s).onto(&mut bytes) {
+                Ok(32) => Ok(Self(bytes)),
+                Ok(_) | Err(bs58::decode::Error::BufferTooSmall) => Err(Self::Error::InvalidLength),
+                Err(err) => Err(err.into()),
+            }
         }
     }
 
     impl FromStr for Commitment {
-        type Err = bs58::decode::Error;
+        type Err = ParseCommitmentError;
 
         #[inline]
         fn from_str(s: &str) -> Result<Self, Self::Err> {
@@ -114,7 +137,7 @@ const _: () = {
     }
 
     impl TryFrom<&String> for Commitment {
-        type Error = bs58::decode::Error;
+        type Error = ParseCommitmentError;
 
         #[inline]
         fn try_from(s: &String) -> Result<Self, Self::Error> {
@@ -123,27 +146,12 @@ const _: () = {
     }
 
     impl TryFrom<String> for Commitment {
-        type Error = bs58::decode::Error;
+        type Error = ParseCommitmentError;
 
         #[inline]
         fn try_from(s: String) -> Result<Self, Self::Error> {
             (&s).try_into()
         }
-    }
-
-    #[inline]
-    pub fn checked_base58_decode_array<const N: usize>(
-        input: impl AsRef<[u8]>,
-    ) -> Result<[u8; N], bs58::decode::Error> {
-        let mut output = [0u8; N];
-        let n = bs58::decode(input.as_ref())
-            // NOTE: `.into_array_const()` doesn't return an error on insufficient
-            // input length and pads the array with zeros
-            .onto(&mut output)?;
-        if n != N {
-            return Err(bs58::decode::Error::BufferTooSmall);
-        }
-        Ok(output)
     }
 
     impl Commitment {

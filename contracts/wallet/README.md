@@ -1,53 +1,50 @@
 # Wallet Contract
 
-A generic minimalistic wallet smart-contract that enables for true *sharded* and
-*extendable* **account abstraction** on Near Protocol.
+A generic minimalistic wallet smart-contract that enables for true _sharded_ and
+_extendable_ **account abstraction** on Near Protocol.
 
 > **WARN:** This implementation has not been audited yet. **DO NOT** store any
 > significant funds on it.
 
 ## Key Features
 
-* Execute *arbitrary* [**promises**](#promises) (i.e. cross-contract calls).
-* [**Extensions**](#extensions) can be implemented as *separate* third-party
+- Execute _arbitrary_ [**promises**](#promises) (i.e. cross-contract calls).
+- [**Extensions**](#extensions) can be implemented as _separate_ third-party
   accounts/contracts on Near with their own arbitrary logic. Installed
   extensions have full control over the wallet-contract instance and can be
   added/removed by the signer or other installed extensions. Enables 2FA, social
   recovery and more.
-* Can support *any* [**signing standards**](#signing-standards). As of now, we
-  have support for **passkeys** (both `p256` and `ed25519`). Additional variants
-  can be implemented by *anyone* in the future.
-* **Non-sequential** timeout-based [nonces](#nonces) enable *concurrent* request
+- [**Signing standards**](#signing-standards) include Ed25519 and **passkeys**
+  (`WebAuthn` with P-256 or Ed25519). Anyone can implement additional variants.
+- **Non-sequential** timeout-based [nonces](#nonces) enable _concurrent_ request
   and avoid head-of-line blocking.
-* `AccountIds` are [deterministically derived](https://github.com/near/NEPs/blob/master/neps/nep-0655.md#derivation)
-  from wallet initialization state (i.e. public key), so wallet address is known
-  even *prior* to the first on-chain interaction. This enables truly **sharded**
+- `AccountIds` are [deterministically derived](https://github.com/near/NEPs/blob/master/neps/nep-0655.md#derivation)
+  from the global contract ID and initial state, so the wallet address is known
+  even _prior_ to the first on-chain interaction. This enables truly **sharded**
   and **composable** on-chain interactions with **no factory** needed.
-* Multiple **sub-wallets** can be derived for a single public key by specifying
+- Multiple **sub-wallets** can share a signer commitment by specifying
   different `subwallet_id`s.
-* **Zero Balance Accounts**: optimized to fit within [NEP-448](https://github.com/near/NEPs/blob/master/neps/nep-0448.md)
-  ZBA limits (770 bytes), so wallets can be created *without* acquiring NEAR
+- **Zero Balance Accounts**: optimized to fit within [NEP-448](https://github.com/near/NEPs/blob/master/neps/nep-0448.md)
+  ZBA limits (770 bytes), so wallets can be created _without_ acquiring NEAR
   first.
-* [Global Contract](https://github.com/near/NEPs/blob/master/neps/nep-0591.md)
-  can be *optionally* **upgradable**  via [Global Deployer](../global-deployer/README.md).
+- [Global Contract](https://github.com/near/NEPs/blob/master/neps/nep-0591.md)
+  can be _optionally_ **upgradable** via [Global Deployer](../global-deployer/README.md).
 
 ## Architecture
 
 A wallet contract has two main entrypoints for executing requests:
 
-* **Signed requests** via `w_execute_signed(msg, proof)`: the signer constructs
-  a `request`, wraps in into a signable message, signs it according to the
-  wallet's signing standard, and submits it along with the proof via a
-  (permissionless) relayer. The contract verifies chain id, signer id, nonce,
-  and signature before execution.
-* **Extension requests** via `w_execute_extension(request)`: allowed only for
+- **Signed requests** via `w_execute_signed(msg, proof)`: the signer constructs
+  a `request`, wraps it in a signable message, and sends the message and proof
+  via a relayer. The contract checks the proof against the wallet's signer commitment.
+- **Extension requests** via `w_execute_extension(request)`: allowed only for
   enabled extensions, no signature is required.
 
 Each `request` contains:
 
-* `internal`: *(optional)* list of wallet operations: enable/disable signature,
+- `internal`: _(optional)_ list of wallet operations: enable/disable signature,
   add/remove extension
-* `external`: *(optional)* promises (i.e. cross-contract calls) to execute.
+- `external`: _(optional)_ promises (i.e. cross-contract calls) to execute.
 
 ### Signing Standards
 
@@ -55,9 +52,20 @@ A single wallet-contract variant supports only a single signing standard, which
 is fixed at the time of a deployment. Each variant is deployed as a
 **separate** global contract.
 
-A public key of the wallet contract instance is also fixed at the time of first
-initialization and **cannot** be changed later. However, signature can still be
-disabled by signer/extension (see [key rotation](#key-rotation)).
+Each wallet stores a **32-byte signer commitment** at initialization.
+For both signed requests and [NEP-641](https://github.com/near/NEPs/blob/master/neps/nep-0641.md)
+off-chain authorizations, the signature schema verifies the proof and returns the
+commitment it authenticated. The wallet accepts only a match with its stored
+commitment.
+
+`UniversalStateInit` and extension requests do not need to publish the key.
+Sharing **any** Ed25519 or `WebAuthn` proof reveals the key, even off-chain or
+before the request executes. The commitment is unsalted, so anyone who knows a
+candidate public key can check it, and wallets using the same commitment are
+linkable.
+
+The commitment is fixed. However, the signer or an extension can disable signatures
+(see [key rotation](#key-rotation)).
 
 ### Extensions
 
@@ -66,7 +74,7 @@ execute arbitrary requests on behalf of the wallet and have the same full power
 over the wallet-contract instance as the original signer does. Extensions can be
 added or removed by the signer or other installed extensions.
 
-Extensions is an *open ecosystem* which enable patterns like 2FA, social
+Extensions is an _open ecosystem_ which enable patterns like 2FA, social
 recovery, spending limits, session keys, etc.
 
 #### Lockout protection
@@ -78,14 +86,14 @@ whole request fails.
 ### Nonces
 
 Wallet contract implements **non-sequential** double-timeout window nonces for
-replay protection, enabling *concurrent* request submission from multiple
-*non-coordinated* clients.
+replay protection, enabling _concurrent_ request submission from multiple
+_non-coordinated_ clients.
 
-* Each signed request message includes a 32-bit `msg.nonce`, `msg.created_at`
-  and a corresponding `msg.timeout` which is the *maximum* validity of this
+- Each signed request message includes a 32-bit `msg.nonce`, `msg.created_at`
+  and a corresponding `msg.timeout` which is the _maximum_ validity of this
   nonce after `msg.created_at`.
-* At the same time, wallet-contract has its own [`wallet.timeout`](#timeout-selection).
-* A signed request with given `msg.nonce` is considered valid between
+- At the same time, wallet-contract has its own [`wallet.timeout`](#timeout-selection).
+- A signed request with given `msg.nonce` is considered valid between
   `msg.created_at` and `msg.created_at + min(msg.timeout, wallet.timeout)`.
 
 Nonces are rotated every `wallet.timeout` and cleaned up after at most
@@ -106,16 +114,16 @@ Despite nonces are stored efficiently and cleaned up every `2 * timeout`, it's
 still important to generate them efficiently to reduce the storage usage. The
 more sequential nonces are, the less space they consume.
 
-* For a **single** signer, it's recommended to generate nonces *incrementally*:
-  
+- For a **single** signer, it's recommended to generate nonces _incrementally_:
+
   ```rust,ignore
   let nonce = self.next_nonce;
   self.next_nonce += 1;
   ```
 
-* For *concurrent* **non-coordinated** signers (e.g. when a user might sign two
+- For _concurrent_ **non-coordinated** signers (e.g. when a user might sign two
   requests concurrently with the same key from different devices), it's
-  recommended to generate nonces *semi-sequentially*, i.e. where the nonce is randomized after each 32 sequential ones:
+  recommended to generate nonces _semi-sequentially_, i.e. where the nonce is randomized after each 32 sequential ones:
 
   ```rust,ignore
   const BIT_POS_MASK: u32 = 0b11111;
@@ -138,7 +146,9 @@ Recommended timeout for production use is `1 hour`.
 
 ### Subwallets
 
-A single public key can control multiple wallet contracts by varying the `subwallet_id` field in the initialization state. Each subwallet has a distinct deterministic `AccountId`.
+Changing `subwallet_id` in the initial state derives a distinct deterministic
+`AccountId` without changing the commitment. Each signed message names its
+intended wallet in `signer_id`.
 
 ### Promises
 
@@ -149,10 +159,10 @@ without waiting on previous ones to complete
 
 Supported actions within promises are:
 
-| Action | Description |
-| -------- | ------------- |
-| `FunctionCall` | Call a contract method |
-| `Transfer` | Send NEAR tokens |
+| Action               | Description                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| `FunctionCall`       | Call a contract method                                                                                 |
+| `Transfer`           | Send NEAR tokens                                                                                       |
 | `UniversalStateInit` | Initialize a [UniversalAccountId](https://github.com/near/NEPs/blob/master/neps/nep-0655.md#stateinit) |
 
 For security reasons, self-calls are **not** supported.
@@ -172,7 +182,7 @@ while keeping the original address.
 To rotate a key for the original wallet, the signer needs to:
 
 1. Create a new keypair
-1. Derive a new wallet address from the new public key
+1. Derive a new wallet address from the new key's commitment
 1. Prepare a request for the new wallet that calls `w_execute_extension()` method
    on the old wallet and disables signature on it, and sign it by the new key.
 1. Prepare another request for the old wallet that adds the new wallet as an

@@ -164,6 +164,11 @@ impl RequestMessage {
     /// SHA3-256(b"NEAR_WALLET_CONTRACT/V1" || borsh(msg))
     /// ```
     ///
+    /// # Panics
+    ///
+    /// Panics if the request cannot be Borsh-encoded. Use [`Self::try_hash`]
+    /// for untrusted messages.
+    ///
     /// # Examples
     ///
     /// ```rust
@@ -186,15 +191,21 @@ impl RequestMessage {
     /// );
     /// ```
     #[cfg(all(feature = "digest", feature = "borsh"))]
+    #[inline]
     pub fn hash(&self) -> [u8; 32] {
+        self.try_hash().expect("borsh: failed to serialize")
+    }
+
+    /// Compute the [canonical hash](Self::hash), returning an error if the
+    /// message cannot be borsh-encoded (e.g. `timeout` exceeds `u32::MAX` seconds).
+    #[cfg(all(feature = "digest", feature = "borsh"))]
+    pub fn try_hash(&self) -> borsh::io::Result<[u8; 32]> {
         use digest_io::IoWrapper;
         use near_digest::{Digest, sha3::Sha3_256};
 
         let mut hasher = IoWrapper(Sha3_256::new_with_prefix(Self::DOMAIN_SEPARATOR));
-        // serialize directly to hasher
-        ::borsh::to_writer(&mut hasher, self).expect("borsh: failed to serialize"); // TODO: no panic?
-
-        hasher.0.finalize().into()
+        borsh::to_writer(&mut hasher, self)?;
+        Ok(hasher.0.finalize().into())
     }
 
     /// Get a deadline for delivering this message to the wallet contract.

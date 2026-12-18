@@ -3,7 +3,6 @@ use defuse_wallet::{Commitment, RequestMessage, offchain::OffchainMessage};
 use defuse_wallet_sdk::{Proof, WalletSigner};
 use defuse_webauthn::{UserVerification, mock::MockWebauthnSigner};
 use impl_tools::autoimpl;
-use near_digest::sha3::Sha3_256;
 
 use crate::{WalletWebauthn, WalletWebauthnAlgorithm, WalletWebauthnProof};
 
@@ -39,7 +38,7 @@ where
             public_key: self.0.signer().public_key().into(),
             signature: signature.into(),
         })
-        .expect("JSON: failed to serialize"))
+        .expect("borsh: failed to serialize"))
     }
 }
 
@@ -53,7 +52,7 @@ where
 
     #[inline]
     fn commitment(&self) -> Commitment {
-        Commitment::digest_borsh::<Sha3_256>(A::PublicKey::from(self.signer().public_key()))
+        WalletWebauthn::<A, UV>::commit_to(&self.signer().public_key().into())
             .expect("borsh: failed to serialize")
     }
 

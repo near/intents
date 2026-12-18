@@ -16,6 +16,7 @@ mod tests {
     use defuse_wallet::{
         AccountId, Commitment, DEFAULT_TIMEOUT, Gas, NearPromise, NearToken, Request,
         RequestMessage, SignatureSchema, Timestamp, actions::FunctionCall,
+        offchain::OffchainMessage,
     };
     use defuse_wallet_sdk::{MAINNET, WalletSigner};
     use defuse_webauthn::IgnoreUserVerification;
@@ -26,6 +27,8 @@ mod tests {
     use crate::{WalletWebauthn, mock::MockWalletWebauthnSigner};
 
     use super::*;
+
+    type S = WalletWebauthn<P256, IgnoreUserVerification>;
 
     #[rstest]
     #[case(
@@ -69,16 +72,14 @@ mod tests {
         #[case] proof: &[u8],
     ) {
         assert_eq!(
-            WalletWebauthn::<P256, IgnoreUserVerification>::verify_request_msg(&msg, proof),
+            S::verify_request_msg(&msg, proof),
             Some(commitment.into()),
             "signature is invalid"
         );
     }
 
     #[tokio::test]
-    async fn sign_verify_ok() {
-        type S = WalletWebauthn<P256, IgnoreUserVerification>;
-
+    async fn verify_request() {
         let signer = MockWalletWebauthnSigner::new(SigningKey::generate_from_rng(&mut rng()));
 
         let msg = RequestMessage {
@@ -99,6 +100,19 @@ mod tests {
             S::verify_request_msg(&msg, &proof),
             Some(WalletSigner::<S>::commitment(&signer)),
             "signer produced invalid signature"
+        );
+    }
+
+    #[tokio::test]
+    async fn verify_offchain() {
+        let signer = MockWalletWebauthnSigner::new(SigningKey::generate_from_rng(&mut rng()));
+        let msg = OffchainMessage::new("signer.near".parse::<AccountId>().unwrap(), "payload");
+        let proof = WalletSigner::<S>::sign_offchain_msg(&signer, &msg)
+            .await
+            .unwrap();
+        assert_eq!(
+            S::verify_offchain_msg(&msg, &proof),
+            Some(WalletSigner::<S>::commitment(&signer)),
         );
     }
 }
