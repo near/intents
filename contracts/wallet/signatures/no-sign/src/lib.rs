@@ -5,6 +5,10 @@ use defuse_wallet::{Commitment, RequestMessage, SignatureSchema, offchain::Offch
 
 /// An extension-only wallet. No proof authenticates a [commitment](Commitment).
 /// Only enabled extensions can execute requests or authorize off-chain messages.
+///
+/// The [commitment](defuse_wallet::State::commitment) is reserved and SHOULD be set to
+/// [`Commitment::default()`] during initialization. Its value affects account derivation but has
+/// no effect on authentication.
 pub struct NoSign;
 
 impl SignatureSchema for NoSign {
