@@ -1,32 +1,31 @@
 //! This module contains [`Wallet`] contract interface definition and its
 //! [reference implementation](WalletImpl).
 //!
-//! [`ext_wallet`] module provies a typed API for third-party contracts
+//! [`ext_wallet`] provides a typed API for third-party contracts
 //! (e.g. extensions) to construct cross-contract calls (i.e. promises)
 //! to wallet contracts.
 //!
 //! See [`wallet!`](macro@crate::wallet) macro to define and implement wallet
 //! contract variants.
 
-use std::{collections::BTreeSet, fmt::Display};
+use std::{collections::BTreeSet, marker::PhantomData};
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use defuse_near_promise::{NearPromise, actions::NearAction};
 use defuse_nep641::{AuthResolver, AuthorizationResolution};
 use defuse_time::Timestamp;
-use impl_tools::autoimpl;
 use near_account_id::{AccountId, AccountIdRef};
 use near_sdk::{FunctionError, Promise, env, ext_contract, json_types::Base64VecU8};
 
 pub use crate::ContractError as Error;
 use crate::{
-    Request, RequestMessage, SignatureSchema, State, WalletAuthorization, WalletOp,
+    Commitment, OnchainMessage, Request, SignatureScheme, State, WalletAuthorization, WalletOp,
     events::{Actor, WalletEvent},
 };
 
 pub type Result<T, E = Error> = ::core::result::Result<T, E>;
 
-/// Wallet contract interface.
+/// Common interface for all wallet variants.
 ///
 /// See:
 /// * [`wallet!`](macro@crate::wallet) macro to define and implement wallet
@@ -34,22 +33,21 @@ pub type Result<T, E = Error> = ::core::result::Result<T, E>;
 /// * [`ext_wallet`] to construct typed cross-contract calls (i.e. promises)
 ///   to wallet contracts from third-party contracts (e.g. extensions)
 /// * [crate documentation](crate) for an overview of Wallet Contracts
-// TODO: split in separate simple traits?
 #[ext_contract(ext_wallet)]
 pub trait Wallet {
-    /// Execute a signed request message.
+    /// Execute a signed on-chain message.
     ///
     /// SHOULD be `#[payable]` and accept ANY attached deposit.
     ///
     /// MUST panic in following cases:
-    /// * [`msg.chain_id`](RequestMessage::chain_id) is from another network
-    /// * [`msg.signer_id`](RequestMessage::signer_id) doesn't match
+    /// * [`msg.chain_id`](OnchainMessage::chain_id) is from another network
+    /// * [`msg.signer_id`](OnchainMessage::signer_id) doesn't match
     ///   [`env::current_account_id()`](near_sdk::env::current_account_id)
-    /// * [`msg.nonce`](RequestMessage::nonce) is already used, expired or
+    /// * [`msg.nonce`](OnchainMessage::nonce) is already used, expired or
     ///   from the future
-    /// * `proof` is [invalid](SignatureSchema::verify_request_msg) or signature is
-    ///   [currently disabled](WalletOp::SetSignatureMode)
-    fn w_execute_signed(&mut self, msg: RequestMessage, proof: Base64VecU8);
+    /// * `proof` does not authenticate the [wallet commitment](Self::w_commitment)
+    ///   or signatures are [currently disabled](WalletOp::SetSignatureMode)
+    fn w_execute_signed(&mut self, msg: OnchainMessage, proof: Base64VecU8);
 
     /// Execute a request from an [enabled extension](WalletOp::AddExtension).
     ///
@@ -67,9 +65,8 @@ pub trait Wallet {
     /// Returns whether authentication by signature is currently allowed.
     fn w_is_signature_allowed(&self) -> bool;
 
-    /// Returns a string representation of the wallet's public key
-    /// (or other authentication identity).
-    fn w_public_key(&self) -> String;
+    /// Returns the [signer commitment](State::commitment).
+    fn w_commitment(&self) -> Commitment;
 
     /// Returns whether an extension with given `account_id` is currently
     /// enabled. If true, this `account_id` SHOULD be allowed to call
@@ -89,29 +86,26 @@ pub trait Wallet {
 }
 
 /// Reference implementation of [`Wallet`] standard, generic over the underlying
-/// [signature schema](SignatureSchema) being used.
+/// [signature scheme](SignatureScheme) being used.
 ///
 /// See [`wallet!`](macro@crate::wallet) macro to define and implement your
 /// own wallet contract variant.
 #[derive(BorshSerialize, BorshDeserialize)]
 #[cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))]
-#[autoimpl(Debug where S::PublicKey: trait)]
+#[derive(Debug)]
 #[repr(transparent)]
-pub struct WalletImpl<S: SignatureSchema>(
-    #[borsh(bound(
-        serialize = "S::PublicKey: BorshSerialize",
-        deserialize = "S::PublicKey: BorshDeserialize",
-    ))]
-    #[cfg_attr(feature = "borsh-schema", borsh(schema(params = "S => S::PublicKey")))]
-    State<S::PublicKey>,
-);
+pub struct WalletImpl<S: SignatureScheme> {
+    state: State,
+    #[borsh(skip)]
+    _schema: PhantomData<fn() -> S>,
+}
 
 impl<S> Wallet for WalletImpl<S>
 where
-    S: SignatureSchema<PublicKey: Display>,
+    S: SignatureScheme,
 {
     #[inline]
-    fn w_execute_signed(&mut self, msg: RequestMessage, proof: Base64VecU8) {
+    fn w_execute_signed(&mut self, msg: OnchainMessage, proof: Base64VecU8) {
         self.execute_signed(msg, &proof.0, false)
             .unwrap_or_else(|err| err.panic());
     }
@@ -124,32 +118,32 @@ where
 
     #[inline]
     fn w_subwallet_id(&self) -> u32 {
-        self.0.subwallet_id
+        self.state.subwallet_id
     }
 
     #[inline]
     fn w_is_signature_allowed(&self) -> bool {
-        self.0.is_signature_allowed()
+        self.state.is_signature_allowed()
     }
 
     #[inline]
-    fn w_public_key(&self) -> String {
-        self.0.public_key.to_string()
+    fn w_commitment(&self) -> Commitment {
+        self.state.commitment
     }
 
     #[inline]
     fn w_is_extension_enabled(&self, account_id: AccountId) -> bool {
-        self.0.has_extension(account_id)
+        self.state.has_extension(account_id)
     }
 
     #[inline]
     fn w_extensions(&self) -> BTreeSet<AccountId> {
-        self.0.extensions.clone()
+        self.state.extensions.clone()
     }
 
     #[inline]
     fn w_timeout_secs(&self) -> u32 {
-        self.0
+        self.state
             .nonces
             .timeout()
             .as_secs()
@@ -159,32 +153,32 @@ where
 
     #[inline]
     fn w_last_cleaned_at(&self) -> Timestamp {
-        self.0.nonces.last_cleaned_at()
+        self.state.nonces.last_cleaned_at()
     }
 }
 
 impl<S> WalletImpl<S>
 where
-    S: SignatureSchema,
+    S: SignatureScheme,
 {
-    /// Execute a signed request as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
+    /// Execute a signed on-chain message as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
     ///
     /// As opposed to requests relayed via [`w_execute_signed()`](Wallet::w_execute_signed) as a
-    /// part of another transaction, this method requires [`msg.pay_for_gas`](field@RequestMessage::pay_for_gas)
+    /// part of another transaction, this method requires [`msg.pay_for_gas`](field@OnchainMessage::pay_for_gas)
     /// field to be set and allows the contract itself to authorize paying for gas costs of the
     /// whole transaction from its own balance.
-    pub fn __external_call(&mut self, msg: RequestMessage, proof: &[u8]) {
+    pub fn __external_call(&mut self, msg: OnchainMessage, proof: &[u8]) {
         self.execute_signed(msg, proof, true)
             .unwrap_or_else(|err| err.panic());
     }
 
     fn execute_signed(
         &mut self,
-        msg: RequestMessage,
+        msg: OnchainMessage,
         proof: &[u8],
         is_external: bool,
     ) -> Result<()> {
-        if !self.0.is_signature_allowed() {
+        if !self.state.is_signature_allowed() {
             return Err(Error::SignatureDisabled);
         }
 
@@ -203,20 +197,23 @@ where
             return Err(Error::InvalidSignerId(msg.signer_id));
         }
 
+        // calculate canonical hash in advance
+        let hash = msg.try_hash().map_err(|_| Error::InvalidMessage)?;
+
         // commit the nonce
-        self.0
+        self.state
             .nonces
             .commit(msg.nonce, msg.created_at, msg.timeout)?;
 
-        // verify signature
-        if !S::verify_request_msg(&self.0.public_key, &msg, proof) {
-            return Err(Error::InvalidSignature);
+        // verify proof and check authenticated commitment
+        if S::verify_onchain_msg(&msg, proof) != Some(self.state.commitment) {
+            return Err(Error::InvalidProof);
         }
 
-        let hash = msg.hash();
-        WalletEvent::SignedRequest { hash }.emit();
+        WalletEvent::SignedMessage { hash }.emit();
 
-        self.execute_request(msg.request, &Actor::SignedRequest(hash))
+        // execute the inner request
+        self.execute_request(msg.request, &Actor::SignedMessage(hash))
     }
 
     fn execute_extension(&mut self, request: Request) -> Result<()> {
@@ -230,7 +227,7 @@ where
 
         // maybe cleanup nonces from the storage as best-effort to make it
         // available for further applying wallet-ops below
-        self.0.nonces.check_cleanup();
+        self.state.nonces.check_cleanup();
 
         self.execute_request(request, &Actor::Extension(extension_id.into()))
     }
@@ -256,10 +253,10 @@ where
     }
 
     fn set_signature_mode(&mut self, enable: bool, actor: Actor<'_>) -> Result<()> {
-        if self.0.signature_enabled == enable {
+        if self.state.signature_enabled == enable {
             return Err(Error::ThisSignatureModeAlreadySet);
         }
-        self.0.signature_enabled = enable;
+        self.state.signature_enabled = enable;
         self.check_lockout()?;
 
         WalletEvent::SignatureModeSet {
@@ -272,7 +269,7 @@ where
     }
 
     fn add_extension(&mut self, account_id: AccountId, actor: Actor<'_>) -> Result<()> {
-        if !self.0.extensions.insert(account_id.clone()) {
+        if !self.state.extensions.insert(account_id.clone()) {
             return Err(Error::ExtensionEnabled(account_id));
         }
 
@@ -286,7 +283,7 @@ where
     }
 
     fn remove_extension(&mut self, account_id: &AccountIdRef, actor: Actor<'_>) -> Result<()> {
-        if !self.0.extensions.remove(account_id) {
+        if !self.state.extensions.remove(account_id) {
             return Err(Error::ExtensionNotEnabled(account_id.to_owned()));
         }
         self.check_lockout()?;
@@ -302,7 +299,7 @@ where
 
     #[inline]
     fn check_extension_enabled(&self, account_id: &AccountIdRef) -> Result<()> {
-        if !self.0.has_extension(account_id) {
+        if !self.state.has_extension(account_id) {
             return Err(Error::ExtensionNotEnabled(account_id.to_owned()));
         }
         Ok(())
@@ -310,7 +307,7 @@ where
 
     #[inline]
     fn check_lockout(&self) -> Result<()> {
-        if !self.0.signature_enabled && self.0.extensions.is_empty() {
+        if !self.state.signature_enabled && self.state.extensions.is_empty() {
             return Err(Error::Lockout);
         }
         Ok(())
@@ -345,7 +342,7 @@ where
 
 impl<S> AuthResolver for WalletImpl<S>
 where
-    S: SignatureSchema,
+    S: SignatureScheme,
 {
     #[inline]
     fn w_resolve_auth(
@@ -360,7 +357,7 @@ where
 
 impl<S> WalletImpl<S>
 where
-    S: SignatureSchema,
+    S: SignatureScheme,
 {
     fn resolve_auth(
         &self,
@@ -371,7 +368,7 @@ where
 
         Ok(match input {
             WalletAuthorization::Signature { msg, proof } => {
-                if !self.0.is_signature_allowed() {
+                if !self.state.is_signature_allowed() {
                     return Err(Error::SignatureDisabled);
                 }
 
@@ -395,9 +392,9 @@ where
                     return Err(Error::FromTheFuture);
                 }
 
-                // verify signature
-                if !S::verify_offchain_msg(&self.0.public_key, &msg, &proof) {
-                    return Err(Error::InvalidSignature);
+                // verify proof and check authenticated commitment
+                if S::verify_offchain_msg(&msg, &proof) != Some(self.state.commitment) {
+                    return Err(Error::InvalidProof);
                 }
 
                 // authorize the payload
@@ -422,10 +419,13 @@ where
     }
 }
 
-impl<S: SignatureSchema> From<State<S::PublicKey>> for WalletImpl<S> {
+impl<S: SignatureScheme> From<State> for WalletImpl<S> {
     #[inline]
-    fn from(state: State<S::PublicKey>) -> Self {
-        Self(state)
+    fn from(state: State) -> Self {
+        Self {
+            state,
+            _schema: PhantomData,
+        }
     }
 }
 
@@ -436,54 +436,35 @@ impl<S: SignatureSchema> From<State<S::PublicKey>> for WalletImpl<S> {
 ///
 /// ```rust
 /// # use core::fmt::{self, Display};
-/// use defuse_wallet::{RequestMessage, SignatureSchema, wallet, offchain::OffchainMessage};
-/// use near_sdk::near;
+/// use defuse_wallet::{Commitment, OnchainMessage, SignatureScheme, wallet, offchain::OffchainMessage};
 ///
 /// // Define the contract struct and impl
 /// wallet! {
 ///     #[wallet(
 ///         // will be used to verify the signature
-///         schema = MySchema,
+///         scheme = MyScheme,
 ///         // will be propagated to `#[near(contract_metadata(...))]`
 ///         metadata(
-///             standard(standard = "wallet-<SCHEMA>", version = "0.1.0"),
+///             standard(standard = "wallet-<SCHEME>", version = "0.1.0"),
 ///         ),
 ///     )]
-///     // `_` will be replaced by `WalletImpl<MySchema>`
+///     // `_` will be replaced by `WalletImpl<MyScheme>`
 ///     struct MyContract(_);
 /// }
 ///
-/// /// Signature schema used by the wallet contract variant.
-/// pub struct MySchema;
-/// impl SignatureSchema for MySchema {
-///     /// Public key stored in the contract's state.
-///     type PublicKey = MyPublicKey;
-///
-///    /// Verify given proof over the request message in respect to the public
-///    /// key and return whether verification passed.
-///    ///
-///    /// Used by the `w_execute_signed(msg, proof)` contract method.
-///     fn verify_request_msg(public_key: &Self::PublicKey, msg: &RequestMessage, proof: &[u8]) -> bool {
-///         todo!("verify signature over `msg` against the public key")
+/// /// Signature scheme used by the wallet contract variant.
+/// pub struct MyScheme;
+/// impl SignatureScheme for MyScheme {
+///     /// Verify the proof over the given on-chain message and return the commitment
+///     /// authenticated by it.
+///     fn verify_onchain_msg(msg: &OnchainMessage, proof: &[u8]) -> Option<Commitment> {
+///         todo!("verify `proof` over `msg`")
 ///     }
 ///
-///    /// Verify given proof over the NEP-641 offchain message in respect to the public key
-///    /// and return whether verification passed.
-///    ///
-///    /// Used by the `w_resolve_auth(path, authorization)` contract method.
-///     fn verify_offchain_msg(public_key: &Self::PublicKey, msg: &OffchainMessage, proof: &[u8]) -> bool {
-///         todo!("verify signature over `msg` against the public key")
-///     }
-/// }
-///
-/// // Public key is stored in the contract's state.
-/// #[near(serializers = [borsh])]
-/// pub struct MyPublicKey([u8; 64]);
-///
-/// // `Display` is needed for `w_public_key()` contract method.
-/// impl Display for MyPublicKey {
-///     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-///         write!(f, "<CURVE>:{}", bs58::encode(&self.0).into_string())
+///     /// Verify the proof over the given off-chain message and return the commitment
+///     /// authenticated by it.
+///     fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment> {
+///         todo!("verify `proof` over `msg`")
 ///     }
 /// }
 /// ```
@@ -491,7 +472,7 @@ impl<S: SignatureSchema> From<State<S::PublicKey>> for WalletImpl<S> {
 macro_rules! wallet {
     (
         #[wallet(
-            schema = $schema:ty,
+            scheme = $schema:ty,
             metadata($($metadata:meta),+ $(,)?) $(,)?
         )]
         $(#[$attrs:meta])*
@@ -502,6 +483,7 @@ macro_rules! wallet {
             contract_metadata(
                 standard(standard = "wallet", version = "1.0.0"),
                 standard(standard = "nep641", version = "1.0.0"),
+                standard(standard = "nep667", version = "1.0.0"),
                 $($metadata),+
             )
         )]
@@ -512,13 +494,13 @@ macro_rules! wallet {
 
         #[$crate::near_sdk::near]
         impl $crate::contract::Wallet for $contract {
-            /// Execute a signed request message.
+            /// Execute a signed on-chain message.
             ///
             /// SHOULD be `#[payable]` and accept ANY attached deposit.
             #[payable]
             fn w_execute_signed(
                 &mut self,
-                msg: $crate::RequestMessage,
+                msg: $crate::OnchainMessage,
                 proof: $crate::near_sdk::json_types::Base64VecU8,
             ) {
                 self.0.w_execute_signed(msg, proof);
@@ -532,7 +514,7 @@ macro_rules! wallet {
                 self.0.w_execute_extension(request);
             }
 
-            /// Returns `subwallet_id.
+            /// Returns `subwallet_id`.
             fn w_subwallet_id(&self) -> ::core::primitive::u32 {
                 self.0.w_subwallet_id()
             }
@@ -542,10 +524,9 @@ macro_rules! wallet {
                 self.0.w_is_signature_allowed()
             }
 
-            /// Returns a string representation of the wallet's public key
-            /// (or other authentication identity).
-            fn w_public_key(&self) -> ::std::string::String {
-                self.0.w_public_key()
+            /// Returns the wallet's signer commitment.
+            fn w_commitment(&self) -> $crate::Commitment {
+                self.0.w_commitment()
             }
 
             /// Returns whether an extension with given `account_id` is
@@ -575,10 +556,10 @@ macro_rules! wallet {
 
         #[$crate::near_sdk::near]
         impl $contract {
-            /// Execute a signed request as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
+            /// Execute a signed on-chain message as an [External Contract Call](https://github.com/near/NEPs/blob/master/neps/nep-0667.md).
             pub fn __external_call(
                 &mut self,
-                #[serializer(borsh)] msg: $crate::RequestMessage,
+                #[serializer(borsh)] msg: $crate::OnchainMessage,
                 #[serializer(borsh)] proof: ::std::vec::Vec<::core::primitive::u8>,
             ) {
                 self.0.__external_call(msg, &proof);

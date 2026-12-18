@@ -21,7 +21,7 @@ const ORIGIN: &str = "http://localhost";
 const RP_ID_HASH: [u8; 32] =
     hex!("49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763");
 
-/// Mock signer for [`Webauthn`](crate::Webauthn) signature schema
+/// Mock signer for [`Webauthn`](crate::Webauthn) signature scheme
 #[autoimpl(Debug, Clone where S: trait)]
 pub struct MockWebauthnSigner<A: Algorithm, UV: UserVerification, S: Signer<A::Curve>> {
     sign_count: Arc<AtomicU32>,

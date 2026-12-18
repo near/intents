@@ -12,16 +12,18 @@ defuse-bitmap.workspace = true
 defuse-near-promise.workspace = true
 defuse-nep641.workspace = true
 defuse-time.workspace = true
+derive_more = { workspace = true, features = ["as_ref", "from", "into"] }
 near-account-id.workspace = true
 thiserror.workspace = true
 
 arbitrary = { workspace = true, features = ["derive"], optional = true }
 arbitrary_with = { workspace = true, optional = true }
 borsh = { workspace = true, features = ["derive"], optional = true }
+bs58 = { workspace = true, optional = true }
 cfg_eval = { workspace = true, optional = true }
 defuse-borsh-utils = { workspace = true, optional = true }
 digest-io = { workspace = true, optional = true }
-impl-tools = { workspace = true, optional = true }
+hex-literal = { workspace = true, optional = true }
 near-digest = { workspace = true, features = ["sha3"], optional = true }
 near-sdk = { workspace = true, features = ["universal-accounts"], optional = true }
 schemars = { workspace = true, features = ["derive"], optional = true }
@@ -64,6 +66,7 @@ borsh-schema = [
   "near-account-id/abi",
 ]
 digest = ["defuse-nep641/digest", "dep:digest-io", "dep:near-digest"]
+fmt = ["dep:bs58"]
 json = [
   "defuse-near-promise/json",
   "defuse-nep641/json",
@@ -75,6 +78,7 @@ schemars-v0_8 = [
   "defuse-near-promise/schemars-v0_8",
   "defuse-nep641/schemars-v0_8",
   "defuse-time/schemars-v0_8",
+  "dep:hex-literal",
   "dep:schemars",
   "near-account-id/schemars-v0_8",
   "serde",
@@ -86,13 +90,13 @@ serde = [
   "dep:cfg_eval",
   "dep:serde",
   "dep:serde_with",
+  "fmt",
   "near-account-id/serde",
 ]
 
 near-contract = [
   "borsh",
   "defuse-near-promise/near-contract",
-  "dep:impl-tools",
   "dep:near-sdk",
   "digest",
   "json",
@@ -101,7 +105,7 @@ near-contract = [
 ]
 
 [dev-dependencies]
-defuse-wallet = { path = ".", features = ["abi", "arbitrary", "borsh", "digest", "schemars-v0_8", "serde", "near-contract"] }
+defuse-wallet = { path = ".", features = ["abi", "arbitrary", "borsh", "digest", "fmt", "schemars-v0_8", "serde", "near-contract"] }
 
 bs58.workspace = true
 hex-literal.workspace = true

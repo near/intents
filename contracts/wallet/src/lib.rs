@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod commitment;
 #[cfg(feature = "near-contract")]
 pub mod contract;
 mod error;
@@ -9,7 +10,7 @@ mod nonces;
 mod request;
 mod schema;
 mod state;
-pub use self::{error::*, message::*, nonces::*, request::*, schema::*, state::*};
+pub use self::{commitment::*, error::*, message::*, nonces::*, request::*, schema::*, state::*};
 
 #[doc(inline)]
 pub use defuse_nep641 as offchain;

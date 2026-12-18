@@ -29,8 +29,8 @@ pub struct AccessKeyAuthorization {
     /// Signed offchain message
     pub msg: OffchainMessage,
 
-    /// Signature schema and additional metadata used during signing process
-    pub via: AccessKeySchema,
+    /// Signature scheme and additional metadata used during signing process
+    pub via: AccessKeyScheme,
 
     /// Access key with `FullAccess` permission
     pub access_key: PublicKey,
@@ -40,7 +40,7 @@ pub struct AccessKeyAuthorization {
 }
 
 impl AccessKeyAuthorization {
-    /// Verify the signature according to the signature schema used
+    /// Verify the signature according to the signature scheme used
     #[must_use = "check if verification passed"]
     #[inline]
     pub fn verify(&self) -> bool {
@@ -68,7 +68,7 @@ const _: () = {
     }
 };
 
-/// Signature schema and additional metadata used during signing of [`AccessKeyAuthorization`].
+/// signature scheme and additional metadata used during signing of [`AccessKeyAuthorization`].
 #[cfg_attr(
     feature = "serde",
     derive(::serde::Serialize, ::serde::Deserialize),
@@ -78,8 +78,8 @@ const _: () = {
 #[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum AccessKeySchema {
-    /// [NEP-413](https://github.com/near/NEPs/blob/master/neps/nep-0413.md) signing schema.
+pub enum AccessKeyScheme {
+    /// [NEP-413](https://github.com/near/NEPs/blob/master/neps/nep-0413.md) signing scheme.
     Nep413 {
         /// Optional callback URL, applicable to browser wallets. The URL to call after the signing
         /// process.
@@ -91,7 +91,7 @@ pub enum AccessKeySchema {
     },
 }
 
-impl AccessKeySchema {
+impl AccessKeyScheme {
     /// Verify the signature
     #[must_use = "check if verification passed"]
     fn verify(&self, msg: &OffchainMessage, public_key: &PublicKey, signature: &Signature) -> bool {

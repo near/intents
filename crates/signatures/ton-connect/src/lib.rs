@@ -11,7 +11,7 @@ use near_digest::{Digest, sha2::Sha256};
 pub use tlb_ton::Cell;
 pub use tlb_ton::MsgAddress;
 
-/// [TON Connect](https://docs.tonconsole.com/academy/sign-data) signature schema.
+/// [TON Connect](https://docs.tonconsole.com/academy/sign-data) signature scheme.
 pub struct TonConnect;
 
 impl TonConnect {

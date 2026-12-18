@@ -200,7 +200,7 @@ mod tests {
 
     use crate::{
         OffchainMessage,
-        access_keys::{AccessKeySchema, Signature},
+        access_keys::{AccessKeyScheme, Signature},
     };
 
     use super::*;
@@ -224,7 +224,7 @@ mod tests {
             .unwrap();
         let authorization: String = AccessKeyAuthorization {
             msg,
-            via: AccessKeySchema::Nep413 { callback_url: None },
+            via: AccessKeyScheme::Nep413 { callback_url: None },
             access_key: PublicKey::from_kit(signed.public_key).unwrap(),
             signature: Signature::from_kit(signed.signature).unwrap(),
         }
@@ -287,7 +287,7 @@ mod tests {
             .unwrap();
         let authorization: String = AccessKeyAuthorization {
             msg,
-            via: AccessKeySchema::Nep413 { callback_url: None },
+            via: AccessKeyScheme::Nep413 { callback_url: None },
             access_key: PublicKey::from_kit(signed.public_key).unwrap(),
             signature: Signature::from_kit(signed.signature).unwrap(),
         }
@@ -378,7 +378,7 @@ mod tests {
             .unwrap();
         let authorization: String = AccessKeyAuthorization {
             msg,
-            via: AccessKeySchema::Nep413 { callback_url: None },
+            via: AccessKeyScheme::Nep413 { callback_url: None },
             access_key: PublicKey::from_kit(signed.public_key).unwrap(),
             signature: Signature::from_kit(signed.signature).unwrap(),
         }

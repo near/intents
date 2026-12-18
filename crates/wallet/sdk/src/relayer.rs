@@ -17,16 +17,16 @@ use near_kit::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{BLOCKCHAIN_LAG, SignedRequest, Timestamp, client::WalletContract};
+use crate::{BLOCKCHAIN_LAG, SignedOnchainMessage, Timestamp, client::WalletContract};
 
 /// Request for [relaying](WalletRelayer) messages
 /// to [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed)
-/// method on [`msg.signer_id`](field@crate::RequestMessage::signer_id) contract.
+/// method on [`msg.signer_id`](field@crate::OnchainMessage::signer_id) contract.
 #[cfg_attr(feature = "schemars-v0_8", derive(::schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WalletRelayRequest {
-    /// Signed request: [`RequestMessage`](crate::RequestMessage) along with a proof.
-    pub signed: SignedRequest,
+    /// Signed [`OnchainMessage`](crate::OnchainMessage) along with a proof.
+    pub signed: SignedOnchainMessage,
 
     /// Optionally initialize the contract before calling
     /// [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed).
@@ -40,7 +40,7 @@ pub struct WalletRelayRequest {
 impl WalletRelayRequest {
     #[must_use]
     #[inline]
-    pub const fn new(signed: SignedRequest) -> Self {
+    pub const fn new(signed: SignedOnchainMessage) -> Self {
         Self {
             signed,
             state_init: None,
@@ -55,17 +55,14 @@ impl WalletRelayRequest {
     }
 }
 
-/// Relayer for [`Wallet`](crate::Wallet) requests
+/// Relayer for [`Wallet`](crate::Wallet) on-chain messages.
 #[trait_variant::make(Send)]
 #[autoimpl(for<T: ?Sized + trait> &T, &mut T, Box<T>, Arc<T>)]
 pub trait WalletRelayer: Sync {
     type Error: Debug + Display;
 
-    // TODO: ask for compensation?
-    // async fn cover_gas_costs(&self, gas: Gas) -> Result<Vec<NearPromise>, Self::Error>;
-
     /// Relay wallet request to [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed)
-    /// method on [`msg.signer_id`](field@crate::RequestMessage::signer_id) contract
+    /// method on [`msg.signer_id`](field@crate::OnchainMessage::signer_id) contract
     async fn relay_wallet_msg(
         &self,
         request: WalletRelayRequest,

@@ -3,7 +3,7 @@ use defuse_wallet_webauthn::{WalletWebauthn, p256::P256, webauthn::IgnoreUserVer
 
 wallet! {
     #[wallet(
-        schema = WalletWebauthn<
+        scheme = WalletWebauthn<
             P256,
             // `UV` (User Verified) flag is only set by FIDO2-capable devices with
             // PIN / biometric setup.

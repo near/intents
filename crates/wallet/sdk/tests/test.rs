@@ -53,7 +53,7 @@ async fn rotate(
                         .attach_deposit(NearToken::from_yoctonear(1))
                         .args_json(
                             extension
-                                .sign(
+                                .sign_onchain_msg(
                                     NearPromise::new(master.real_account_id()).function_call(
                                         FunctionCall::name("w_execute_extension")
                                             .attach_deposit(NearToken::from_yoctonear(1))

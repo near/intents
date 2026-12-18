@@ -12,93 +12,150 @@ use core::marker::PhantomData;
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use defuse_crypto::Curve;
-use defuse_wallet::{RequestMessage, SignatureSchema, offchain::OffchainMessage};
+use defuse_wallet::{Commitment, OnchainMessage, SignatureScheme, offchain::OffchainMessage};
 use defuse_webauthn::{Algorithm, UserVerification, Webauthn, WebauthnAssertion};
+use near_digest::sha3::Sha3_256;
 
-/// Webauthn wallet [signature schema](SignatureSchema).
-///
-/// See [`Webauthn`] for more.
+/// Verifies a [`Webauthn`] assertion using the canonical hash of an
+/// [on-chain](OnchainMessage::hash) or [off-chain](OffchainMessage::hash) message
+/// as the challenge. The borsh-encoded [`WalletWebauthnProof`] supplies the credential's
+/// public key; the wallet stores only its SHA3-256 hash.
 pub struct WalletWebauthn<A: Algorithm, UV: UserVerification>(PhantomData<Webauthn<A, UV>>);
 
 impl<A, UV> WalletWebauthn<A, UV>
 where
     A: WalletWebauthnAlgorithm,
     UV: UserVerification,
-    <A::Curve as Curve>::Signature: TryFrom<A::Signature>,
-    for<'a> <A::Curve as Curve>::PublicKey: TryFrom<&'a A::PublicKey>,
 {
-    fn verify_hash(public_key: &A::PublicKey, hash: &[u8; 32], proof: &[u8]) -> bool {
-        // try to convert public key
-        let Ok(public_key) = <A::Curve as Curve>::PublicKey::try_from(public_key) else {
-            return false;
-        };
+    /// Compute the SHA3-256 commitment to the Borsh encoding of the credential's public key.
+    #[inline]
+    pub(crate) fn commit_to(public_key: &A::PublicKey) -> borsh::io::Result<Commitment> {
+        Commitment::digest_borsh::<Sha3_256>(public_key)
+    }
 
-        // try to deserialize proof
-        let Ok(proof) = borsh::from_slice::<WalletWebauthnProof<A::Signature>>(proof) else {
-            return false;
-        };
+    /// Verify a borsh-encoded [`WalletWebauthnProof<A>`] over the raw hash
+    fn verify_hash(hash: &[u8; 32], proof: &[u8]) -> Option<Commitment> {
+        let WalletWebauthnProof::<A> {
+            assertion,
+            public_key,
+            signature,
+        } = proof.try_into().ok()?;
 
-        // try to convert signature
-        let Ok(signature) = <A::Curve as Curve>::Signature::try_from(proof.signature) else {
-            return false;
-        };
+        let commitment = Self::commit_to(&public_key).ok()?;
 
-        // Verify `msg.hash()` according to webauthn spec.
-        //
-        // We `msg.hash()` as the challenge, since:
-        // * Authenticators are general-purpose signers and they usually
-        //   implement blind singing.
-        // * This reduces length of the `proof` submitted on-chain.
-        Webauthn::<A, UV>::verify(&public_key, hash, &proof.assertion, &signature)
+        Webauthn::<A, UV>::verify(
+            &public_key.try_into().ok()?,
+            hash,
+            &assertion,
+            &signature.try_into().ok()?,
+        )
+        .then_some(commitment)
     }
 }
 
-impl<A, UV> SignatureSchema for WalletWebauthn<A, UV>
+// A fixed-size challenge keeps the proof small even for large requests.
+impl<A, UV> SignatureScheme for WalletWebauthn<A, UV>
 where
     A: WalletWebauthnAlgorithm,
     UV: UserVerification,
-    <A::Curve as Curve>::Signature: TryFrom<A::Signature>,
-    for<'a> <A::Curve as Curve>::PublicKey: TryFrom<&'a A::PublicKey>,
 {
-    type PublicKey = A::PublicKey;
-
     #[inline]
-    fn verify_request_msg(
-        public_key: &Self::PublicKey,
-        msg: &RequestMessage,
-        proof: &[u8],
-    ) -> bool {
-        Self::verify_hash(public_key, &msg.hash(), proof)
+    fn verify_onchain_msg(msg: &OnchainMessage, proof: &[u8]) -> Option<Commitment> {
+        Self::verify_hash(&msg.try_hash().ok()?, proof)
     }
 
     #[inline]
-    fn verify_offchain_msg(
-        public_key: &Self::PublicKey,
-        msg: &OffchainMessage,
-        proof: &[u8],
-    ) -> bool {
-        Self::verify_hash(public_key, &msg.hash(), proof)
+    fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment> {
+        Self::verify_hash(&msg.try_hash().ok()?, proof)
     }
 }
 
 /// Adaptor for [`Algorithm`] used by [`WalletWebauthn`] to implement
-/// [`SignatureSchema`]
+/// [`SignatureScheme`]
 pub trait WalletWebauthnAlgorithm: Algorithm {
-    /// Used as [`SignatureSchema::PublicKey`].
-    type PublicKey;
+    /// Used as [`WalletWebauthnProof::public_key`]
+    type PublicKey: From<<Self::Curve as Curve>::PublicKey>
+        + TryInto<<Self::Curve as Curve>::PublicKey>
+        + BorshSerialize
+        + BorshDeserialize;
 
     /// Used as [`WalletWebauthnProof::signature`]
-    type Signature: BorshDeserialize;
+    type Signature: From<<Self::Curve as Curve>::Signature>
+        + TryInto<<Self::Curve as Curve>::Signature>
+        + BorshSerialize
+        + BorshDeserialize;
 }
 
 /// Borsh-encoded proof used by [`WalletWebauthn`]
-#[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]
 #[cfg_attr(feature = "borsh-schema", derive(::borsh::BorshSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
-pub struct WalletWebauthnProof<S> {
+pub struct WalletWebauthnProof<A: WalletWebauthnAlgorithm> {
+    /// [`Algorithm`]-specific public key
+    pub public_key: A::PublicKey,
+
     /// Signed assertion
     pub assertion: WebauthnAssertion,
 
     /// [`Algorithm`]-specific signature
-    pub signature: S,
+    pub signature: A::Signature,
+}
+
+impl<A> TryFrom<&WalletWebauthnProof<A>> for Vec<u8>
+where
+    A: WalletWebauthnAlgorithm,
+{
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: &WalletWebauthnProof<A>) -> Result<Self, Self::Error> {
+        borsh::to_vec(proof)
+    }
+}
+
+impl<A> TryFrom<WalletWebauthnProof<A>> for Vec<u8>
+where
+    A: WalletWebauthnAlgorithm,
+{
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: WalletWebauthnProof<A>) -> Result<Self, Self::Error> {
+        (&proof).try_into()
+    }
+}
+
+impl<A> TryFrom<&[u8]> for WalletWebauthnProof<A>
+where
+    A: WalletWebauthnAlgorithm,
+{
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: &[u8]) -> Result<Self, Self::Error> {
+        borsh::from_slice(proof)
+    }
+}
+
+impl<A> TryFrom<&Vec<u8>> for WalletWebauthnProof<A>
+where
+    A: WalletWebauthnAlgorithm,
+{
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: &Vec<u8>) -> Result<Self, Self::Error> {
+        proof.as_slice().try_into()
+    }
+}
+
+impl<A> TryFrom<Vec<u8>> for WalletWebauthnProof<A>
+where
+    A: WalletWebauthnAlgorithm,
+{
+    type Error = borsh::io::Error;
+
+    #[inline]
+    fn try_from(proof: Vec<u8>) -> Result<Self, Self::Error> {
+        (&proof).try_into()
+    }
 }

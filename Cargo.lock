@@ -1828,9 +1828,9 @@ dependencies = [
  "defuse-nep641",
  "defuse-time",
  "defuse-wallet",
+ "derive_more",
  "digest-io",
  "hex-literal",
- "impl-tools 0.13.0",
  "near-account-id",
  "near-digest",
  "near-sdk",
@@ -1846,12 +1846,14 @@ dependencies = [
 name = "defuse-wallet-ed25519"
 version = "0.1.0"
 dependencies = [
+ "borsh",
  "defuse-crypto",
  "defuse-wallet",
  "defuse-wallet-ed25519",
  "defuse-wallet-sdk",
  "derive_more",
  "hex-literal",
+ "near-digest",
  "near-sdk",
  "rand 0.10.3",
  "rstest",
@@ -1863,16 +1865,11 @@ dependencies = [
 name = "defuse-wallet-no-sign"
 version = "0.1.0"
 dependencies = [
- "arbitrary",
- "borsh",
  "defuse-wallet",
  "defuse-wallet-no-sign",
  "hex-literal",
  "near-sdk",
  "rstest",
- "schemars 0.8.22",
- "serde",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1910,7 +1907,6 @@ dependencies = [
 name = "defuse-wallet-webauthn"
 version = "0.1.0"
 dependencies = [
- "arbitrary",
  "borsh",
  "defuse-crypto",
  "defuse-wallet",
@@ -1919,6 +1915,7 @@ dependencies = [
  "defuse-webauthn",
  "hex-literal",
  "impl-tools 0.13.0",
+ "near-digest",
  "near-sdk",
  "rand 0.10.3",
  "rstest",

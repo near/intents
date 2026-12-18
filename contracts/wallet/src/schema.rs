@@ -1,39 +1,21 @@
 use defuse_nep641::OffchainMessage;
 
-use crate::RequestMessage;
+use crate::{Commitment, OnchainMessage};
 
-/// Signature schema used by [`Wallet`](crate::contract::Wallet) contract
-/// variant.
+/// Defines how a wallet variant authenticates [on-chain](OnchainMessage) and
+/// [off-chain](OffchainMessage) messages.
 ///
-/// By design, each wallet contract variant implements its own schema and
-/// gets deployed separately.
-pub trait SignatureSchema {
-    /// Public key used by this schema and [stored](field@crate::State::public_key)
-    /// in the contract's state.
-    ///
-    ///
-    /// Its [`Display`](core::fmt::Display) implementation is returned from
-    /// [`w_public_key()`](crate::contract::Wallet::w_public_key) contract
-    /// method.
-    type PublicKey;
+/// Return `None` for malformed or invalid proofs. On success, derive the commitment from the
+/// identity or policy that actually authorized the message.
+///
+/// A valid proof alone does not authorize a request. The caller must compare the result with
+/// [`Some(wallet.commitment)`](crate::State::commitment).
+pub trait SignatureScheme {
+    /// Verify an on-chain message and return the commitment to the authenticated identity.
+    #[must_use = "compare the result with Some(wallet.commitment)"]
+    fn verify_onchain_msg(msg: &OnchainMessage, proof: &[u8]) -> Option<Commitment>;
 
-    // TODO: make proof bytes?
-    /// Verify given proof over the on-chain request message against the public key
-    /// and return whether verification passed.
-    ///
-    /// Used by the [`w_execute_signed()`](crate::contract::Wallet::w_execute_signed) contract method.
-    #[must_use = "check if verification passed"]
-    fn verify_request_msg(public_key: &Self::PublicKey, msg: &RequestMessage, proof: &[u8])
-    -> bool;
-
-    /// Verify given proof over the NEP-641 offchain message against the public key
-    /// and return whether verification passed.
-    ///
-    /// Used by the [`w_resolve_auth()`](defuse_nep641::AuthResolver::w_resolve_auth) contract method.
-    #[must_use = "check if verification passed"]
-    fn verify_offchain_msg(
-        public_key: &Self::PublicKey,
-        msg: &OffchainMessage,
-        proof: &[u8],
-    ) -> bool;
+    /// Verify an off-chain message and return the commitment to the authenticated identity.
+    #[must_use = "compare the result with Some(wallet.commitment)"]
+    fn verify_offchain_msg(msg: &OffchainMessage, proof: &[u8]) -> Option<Commitment>;
 }
