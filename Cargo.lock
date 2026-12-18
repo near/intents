@@ -1359,6 +1359,7 @@ dependencies = [
  "defuse-num-utils",
  "schemars 0.8.22",
  "serde",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 
