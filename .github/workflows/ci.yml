@@ -40,7 +40,27 @@ jobs:
 
   build:
     needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - defuse
+          - defuse/far
+          - defuse-escrow-swap
+          - defuse-global-deployer
+          - defuse-outlayer-app
+          - defuse-poa-factory
+          - defuse-poa-token
+          - defuse-poa-token/no_registration
+          - defuse-treasury-logger
+          - defuse-wallet-ed25519
+          - defuse-wallet-no-sign
+          - defuse-wallet-webauthn-ed25519
+          - defuse-wallet-webauthn-p256
+          - multi-token-receiver-stub
     uses: ./.github/workflows/build.yml
+    with:
+      target: ${{ matrix.target }}
 
   tests:
     name: Tests
