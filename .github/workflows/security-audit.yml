@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout sources
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - uses: rustsec/actions/cargo-audit-install@71621bc7f069c0cecaf8d42644b8024646882887
         with:
           version: "0.23.0"

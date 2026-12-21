@@ -12,7 +12,7 @@ jobs:
       contents: write  # Required to create the release and upload assets
     steps:
       - name: Checkout sources
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }}
 
