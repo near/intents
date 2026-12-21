@@ -107,7 +107,7 @@ impl TonConnectPayload {
     }
 }
 
-/// [`TonConnectPayload`](TonConnectPayload) schema.
+/// [`TonConnectPayload`] schema.
 ///
 /// See <https://docs.tonconsole.com/academy/sign-data#choosing-the-right-format>
 #[cfg_attr(

@@ -26,14 +26,14 @@ use std::{
 use crate::tests::defuse::env::{Env, env};
 
 fn generate_public_keys(
-    mut rng: &mut impl Rng,
+    rng: &mut impl Rng,
     users: impl IntoIterator<Item = impl Into<AccountId>>,
 ) -> HashMap<AccountId, HashSet<PublicKey>> {
     users
         .into_iter()
         .map(|u| {
             let pubkeys = (0..rng.random_range(0..10))
-                .map(|_| public_key(&mut rng))
+                .map(|_| public_key(&mut *rng))
                 .collect();
 
             (u.into(), pubkeys)

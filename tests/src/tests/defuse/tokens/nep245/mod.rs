@@ -76,23 +76,23 @@ async fn multitoken_enumeration(#[future(awt)] env: Env) {
             env.mt_tokens(env.defuse.contract_id(), ..).await.unwrap(),
             existing_tokens
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user1.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user2.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user3.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
     }
 
@@ -124,17 +124,17 @@ async fn multitoken_enumeration(#[future(awt)] env: Env) {
                 owner_id: None
             }]
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user2.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user3.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
     }
 
@@ -170,11 +170,11 @@ async fn multitoken_enumeration(#[future(awt)] env: Env) {
                 owner_id: None
             }]
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user3.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
     }
 
@@ -222,11 +222,11 @@ async fn multitoken_enumeration(#[future(awt)] env: Env) {
                 owner_id: None
             }]
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user3.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
     }
 
@@ -287,11 +287,11 @@ async fn multitoken_enumeration(#[future(awt)] env: Env) {
                 .unwrap(),
             []
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user3.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
     }
 
@@ -317,23 +317,23 @@ async fn multitoken_enumeration(#[future(awt)] env: Env) {
             env.mt_tokens(env.defuse.contract_id(), ..).await.unwrap(),
             existing_tokens
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user1.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user2.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user3.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
     }
 }
@@ -360,23 +360,23 @@ async fn multitoken_enumeration_with_ranges(#[future(awt)] env: Env) {
     let existing_tokens = env.mt_tokens(env.defuse.contract_id(), ..).await.unwrap();
 
     {
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user1.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user2.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user3.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
     }
 
@@ -552,23 +552,23 @@ async fn multitoken_withdrawals(#[future(awt)] env: Env) {
             env.mt_tokens(env.defuse.contract_id(), ..).await.unwrap(),
             existing_tokens
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user1.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user2.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(env.defuse.contract_id(), user3.account_id(), ..)
                 .await
-                .unwrap()
-                .is_empty(),
+                .unwrap(),
+            [].as_slice(),
         );
     }
 

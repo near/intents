@@ -69,7 +69,7 @@ mod tests {
         assert_eq!(json, r#""""#);
 
         let recovered: AsHex<Vec<u8>> = serde_json::from_str(&json).unwrap();
-        assert!(recovered.0.is_empty());
+        assert_eq!(recovered.0, [0u8; 0].as_slice());
     }
 
     #[test]

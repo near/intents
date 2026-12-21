@@ -162,11 +162,9 @@ async fn imt_mint_intent_to_defuse(
             .await
             .unwrap();
 
-        assert!(
-            env.mt_tokens(defuse2.account_id(), ..)
-                .await
-                .unwrap()
-                .is_empty()
+        assert_eq!(
+            env.mt_tokens(defuse2.account_id(), ..).await.unwrap(),
+            [].as_slice(),
         );
 
         let (res, _) = env

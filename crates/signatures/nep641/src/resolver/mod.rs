@@ -43,6 +43,7 @@ pub struct RpcResolver {
 
 impl RpcResolver {
     /// Create new verifier with given Near RPC client.
+    #[allow(clippy::result_large_err)]
     pub async fn new(client: RpcClient) -> Result<Self, RpcError> {
         let status = client.status().await?;
 

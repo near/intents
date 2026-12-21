@@ -22,7 +22,6 @@ members = [
   "crates/cli-utils",
   "crates/codec",
   "crates/crypto",
-  "crates/io-utils",
   "crates/kdf",
   "crates/map-utils",
   "crates/num-utils",
@@ -80,24 +79,18 @@ defuse-poa-factory.path = "contracts/poa/factory"
 defuse-poa-token.path = "contracts/poa/token"
 defuse-wallet.path = "contracts/wallet"
 defuse-wallet-ed25519.path = "contracts/wallet/signatures/ed25519"
-defuse-wallet-no-sign.path = "contracts/wallet/signatures/no-sign"
 defuse-wallet-webauthn.path = "contracts/wallet/signatures/webauthn"
-defuse-wallet-webauthn-ed25519.path = "contracts/wallet/signatures/webauthn/ed25519"
-defuse-wallet-webauthn-p256.path = "contracts/wallet/signatures/webauthn/p256"
 
 defuse-bitmap.path = "crates/bitmap"
 defuse-borsh-utils.path = "crates/borsh-utils"
 defuse-cli-utils = { path = "crates/cli-utils", default-features = false }
-defuse-codec.path = "crates/codec"
 defuse-crypto = { path = "crates/crypto", default-features = false }
-defuse-io-utils.path = "crates/io-utils"
 defuse-kdf = { path = "crates/kdf", default-features = false }
 
 defuse-map-utils.path = "crates/map-utils"
 defuse-num-utils.path = "crates/num-utils"
 defuse-serde-utils.path = "crates/serde-utils"
 
-defuse-mpc-ckd = { path = "crates/mpc/ckd", default-features = false }
 defuse-mpc-kdf = { path = "crates/mpc/kdf", default-features = false }
 defuse-mpc-signer = { path = "crates/mpc/signer", default-features = false }
 
@@ -133,16 +126,15 @@ defuse-tests.path = "tests"
 
 cargo-near-build = "0.11.5"
 near-account-id = "3.0.0"
-near-contract-standards = "5.32.1"
+near-contract-standards = "5.33.0"
 near-digest = "0.1.7"
 near-gas = "0.3.7"
-near-global-contracts = "0.3.7"
+near-global-contracts = "0.3.8"
 near-kit = { version = "0.35", default-features = false }
 near-kit-primitives = { version = "0.35", default-features = false }
 near-kit-sandbox = { version = "0.35", default-features = false }
 near-plugins = "0.5.3"
-near-sdk = "5.32.1"
-near-sdk-env = "0.1.11"
+near-sdk = "5.33.0"
 near-token = "0.3.6"
 
 anyhow = "1"
@@ -154,9 +146,8 @@ base64 = "0.22.1"
 bitflags = "2.13"
 blstrs = "0.8.0"
 bnum = "0.13"
-borsh = "1.8.1"
+borsh = "1.9"
 bs58 = "0.5.1"
-bytes = "1.12.1"
 cfg_eval = "0.1.2"
 clap = { version = "4.6.4", features = ["derive"] }
 curve25519-dalek = "5.1.0"
@@ -167,7 +158,6 @@ document-features = "0.2"
 ed25519-dalek = { version = "3.0.0", default-features = false }
 futures = "0.3"
 futures-util = "0.3"
-generic-array = "1"
 hex = "0.4"
 hex-literal = "1.0"
 impl-tools = "0.13"
@@ -179,7 +169,6 @@ pairing = "0.24"
 proptest = "1.5"
 rand = "0.10.2"
 rand_core = "0.10.1"
-ripemd = "0.2"
 rstest = "0.26"
 schemars = { version = "0.8", default-features = false }
 secrecy = { version = "0.10.3", default-features = false }
@@ -187,7 +176,6 @@ serde = "1"
 serde_json = "1"
 serde_with = "3.21"
 sha2 = "0.11"
-sha3 = "0.11"
 stellar-strkey = "0.0.18"
 strum = "0.28"
 thiserror = "2"
@@ -195,7 +183,6 @@ time = { version = "0.3.54", default-features = false }
 tlb-ton = { version = "0.11.1", default-features = false }
 tokio = { version = "1.53.1", default-features = false }
 tokio-test = "0.4.5"
-tokio-util = { version = "0.7", default-features = false }
 tracing = "0.1"
 tracing-subscriber = "0.3"
 trait-variant = "0.1.2"

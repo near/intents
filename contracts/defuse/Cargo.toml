@@ -86,8 +86,8 @@ proptest.workspace = true
 rstest.workspace = true
 
 [package.metadata.near.reproducible_build]
-image = "sourcescan/cargo-near:0.22.0-rust-1.97.1"
-image_digest = "sha256:7467038bdddc86484b73b416eeadce926ff59013e128e53dec5a19e1cb4b2234"
+image = "sourcescan/cargo-near:0.24.0-rust-1.100.1"
+image_digest = "sha256:72620c7c8de313a83670143997efaaa5c137619a8eae64e4b04c0da2be6ce0e8"
 passed_env = []
 container_build_command = [
   "cargo",
@@ -100,8 +100,8 @@ container_build_command = [
 ]
 
 [package.metadata.near.reproducible_build.variant.far]
-image = "sourcescan/cargo-near:0.22.0-rust-1.97.1"
-image_digest = "sha256:7467038bdddc86484b73b416eeadce926ff59013e128e53dec5a19e1cb4b2234"
+image = "sourcescan/cargo-near:0.24.0-rust-1.100.1"
+image_digest = "sha256:72620c7c8de313a83670143997efaaa5c137619a8eae64e4b04c0da2be6ce0e8"
 passed_env = []
 container_build_command = [
   "cargo",

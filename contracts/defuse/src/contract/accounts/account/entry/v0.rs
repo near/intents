@@ -76,6 +76,7 @@ pub(super) mod tests {
     use std::borrow::Cow;
 
     impl AccountV0 {
+        #[allow(clippy::used_underscore_items)]
         #[inline]
         pub fn new<S>(prefix: S, me: &AccountIdRef) -> Self
         where
