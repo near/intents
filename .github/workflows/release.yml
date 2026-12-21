@@ -22,10 +22,10 @@ jobs:
       - name: Build Reproducible WASM
         run: make REPRODUCIBLE=1
 
-      # Releases are immutable once published. gh creates a draft, uploads the
-      # assets, then publishes; it deletes the draft if any step fails.
-      - name: Create release with WASM
+      # Releases are immutable once published, so CI only prepares a draft with
+      # the WASM attached. A maintainer writes the notes and publishes it.
+      - name: Create draft release with WASM
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" res/* --verify-tag --title "$TAG"
+        run: gh release create "$TAG" res/* --draft --verify-tag --title "$TAG"
