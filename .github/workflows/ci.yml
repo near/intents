@@ -15,7 +15,7 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v7
       - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1
+        uses: actions-rust-lang/setup-rust-toolchain@v2
       - name: Download taplo
         run: curl -fsSL https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-x86_64.gz | gzip -d - > /usr/local/bin/taplo && chmod +x /usr/local/bin/taplo
       - name: Check formatting
@@ -34,16 +34,10 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v7
       - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1
+        uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          # this action doesn't allow passing `shared-key` to Swatinem/rust-cache,
-          # so we setup cache manually in the next step
-          cache: false
-      - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-all-crates: "true" # Yes, it's a string
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-all-crates: "true" # yes, it's a string
       - name: Add CACHEDIR.TAG
         run: |
           mkdir -p target res
@@ -88,16 +82,10 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v7
       - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1
+        uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          # this action doesn't allow passing `shared-key` to Swatinem/rust-cache,
-          # so we setup cache manually in the next step
-          cache: false
-      - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-all-crates: "true" # Yes, it's a string
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-all-crates: "true" # yes, it's a string
       - name: Add CACHEDIR.TAG
         run: |
           mkdir -p target res
@@ -129,16 +117,10 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v7
       - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1
+        uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          # this action doesn't allow passing `shared-key` to Swatinem/rust-cache,
-          # so we setup cache manually in the next step
-          cache: false
-      - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-all-crates: "true" # Yes, it's a string
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-all-crates: "true" # yes, it's a string
       - name: Download Artifacts
         uses: actions/download-artifact@v8
         with:
@@ -156,7 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: rustsec/actions/cargo-audit-install@71621bc7f069c0cecaf8d42644b8024646882887
+      - uses: rustsec/actions/cargo-audit-install@main
         with:
           version: "0.23.0"
       - run: cargo audit --deny unsound --deny yanked # --deny warnings: include unmaintained, unsound and yanked
