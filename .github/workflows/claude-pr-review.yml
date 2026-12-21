@@ -50,7 +50,7 @@ jobs:
 
       - name: Checkout trusted files from the default branch
         if: ${{ steps.key-check.outputs.present == 'true' }}
-        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        uses: actions/checkout@v6.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -76,7 +76,7 @@ jobs:
 
       - name: Checkout the PR head
         if: ${{ steps.key-check.outputs.present == 'true' }}
-        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        uses: actions/checkout@v6.0.1
         with:
           ref: ${{ steps.head.outputs.sha }}
           path: pr
@@ -189,7 +189,7 @@ jobs:
       - name: Run Claude Code Review
         id: claude-review
         if: ${{ steps.key-check.outputs.present == 'true' }}
-        uses: anthropics/claude-code-action@f431adaf77e0fecf918431e75a2b5b45b85af002 # v1.0.283
+        uses: anthropics/claude-code-action@v1.0.283
         env:
           GH_TOKEN: ${{ github.token }}
           CLAUDE_CODE_EFFORT_LEVEL: auto

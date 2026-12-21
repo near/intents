@@ -181,11 +181,11 @@ async fn transfer_intent_to_defuse(#[future(awt)] env: Env) {
             .await
             .unwrap();
 
-        assert!(
+        assert_eq!(
             env.mt_tokens_for_owner(defuse2.account_id(), &other_user_id, ..)
                 .await
-                .unwrap()
-                .is_empty()
+                .unwrap(),
+            [].as_slice(),
         );
 
         let (res, _) = env

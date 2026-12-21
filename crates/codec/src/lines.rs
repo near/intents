@@ -28,12 +28,12 @@ use crate::{DisplayFromStr, IoDecoder, IoEncoder};
 pub struct Lines<T: ?Sized = DisplayFromStr>(PhantomData<T>);
 
 impl<E: ?Sized> Lines<E> {
-    fn encode_line<T>(mut buf: &mut Vec<u8>, value: &T) -> io::Result<()>
+    fn encode_line<T>(buf: &mut Vec<u8>, value: &T) -> io::Result<()>
     where
         E: IoEncoder<T>,
     {
         let l = buf.len();
-        E::to_writer(&mut buf, value)?;
+        E::to_writer(&mut *buf, value)?;
         // `impl io::Writer for Vec<u8>` only appends to end, so we need to check only appended part
         let s = str::from_utf8(&buf[l..])
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;

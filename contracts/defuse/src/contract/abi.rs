@@ -11,6 +11,7 @@ use super::{Contract, ContractExt};
 
 #[near]
 impl Contract {
+    #[allow_toolchain_symbol]
     pub fn __abi_helper(_types: AbiHelper) {}
 }
 

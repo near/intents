@@ -12,12 +12,12 @@ jobs:
       contents: write  # Required to create the release and upload assets
     steps:
       - name: Checkout sources
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.ref }}
 
       - name: Install cargo-near
-        run: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/near/cargo-near/releases/download/cargo-near-v0.22.0/cargo-near-installer.sh | sh
+        run: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/near/cargo-near/releases/download/cargo-near-v0.24.0/cargo-near-installer.sh | sh
         
       - name: Build Reproducible WASM
         run: make REPRODUCIBLE=1

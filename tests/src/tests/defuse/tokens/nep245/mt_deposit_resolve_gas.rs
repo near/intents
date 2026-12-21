@@ -384,7 +384,7 @@ async fn mt_desposit_resolve_can_handle_large_blob_value_returned_from_notificat
         receiver_id: receiver_stub.account_id().clone(),
         action: Some(DepositAction::Notify(
             NotifyOnTransfer::new(
-                serde_json::to_string(&MTReceiverMode::ReturnBytes(U128(3 * 1024 * 1024))).unwrap(),
+                serde_json::to_string(&MTReceiverMode::ReturnBytes(3 * 1024 * 1024)).unwrap(),
             )
             // NOTE: 300TGas - (10*2+4)
             .with_min_gas(Gas::from_tgas(250)),

@@ -57,7 +57,7 @@ pub fn promise_result_checked_json_with_len<T: MaxJsonLength<Args = (usize, ())>
 #[inline]
 pub fn promise_result_checked_void(result_idx: u64) -> PromiseResult<()> {
     let data = env::promise_result_checked(result_idx, 0)?;
-    debug_assert!(data.is_empty());
+    debug_assert_eq!(data, [0u8; 0].as_slice());
     Ok(())
 }
 

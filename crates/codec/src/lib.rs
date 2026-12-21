@@ -1,11 +1,8 @@
 //! Codecs (i.e. **data formats**) for [encoding](IoEncoder) and [decoding](IoDecoder) data.
 #![cfg_attr(
     feature = "document-features",
-    cfg_attr(
-        doc,
-        doc = "## Feature flags",
-        doc = ::document_features::document_features!(feature_label = r#"<span class="stab portability"><code>{feature}</code></span>"#),
-    )
+    doc = "## Feature flags",
+    doc = ::document_features::document_features!(feature_label = r#"<span class="stab portability"><code>{feature}</code></span>"#),
 )]
 
 #[cfg(feature = "base58")]

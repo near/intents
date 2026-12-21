@@ -3,7 +3,8 @@ use defuse::intents::ext_intents;
 use defuse_borsh_utils::{As, Remainder};
 use defuse_nep245::{TokenId, receiver::MultiTokenReceiver};
 use near_sdk::{
-    AccountId, Gas, GasWeight, NearToken, Promise, PromiseOrValue, env, json_types::U128, near,
+    AccountId, Gas, GasWeight, NearToken, Promise, PromiseOrValue, borsh, env, json_types::U128,
+    near,
 };
 use serde::{Deserialize, Serialize};
 
@@ -15,24 +16,24 @@ mod on_auth;
 #[cfg(target_arch = "wasm32")]
 #[unsafe(no_mangle)]
 pub extern "C" fn stub_return_bytes() {
-    if let Some(input) = near_sdk::env::input()
-        && input.len() >= 8
-    {
-        let len = u64::from_le_bytes(input[..8].try_into().unwrap()) as usize;
-        let bytes = vec![0xf0u8; len];
+    use near_sdk::borsh;
+
+    if let Some(input) = near_sdk::env::input() {
+        let length: u32 = borsh::from_slice(&input).expect("borsh");
+        let bytes = vec![0xf0u8; usize::try_from(length).unwrap()];
         near_sdk::env::value_return(&bytes);
     }
 }
 
 trait ReturnValueExt: Sized {
-    fn stub_return_bytes(self, len: u64) -> Self;
+    fn stub_return_bytes(self, len: u32) -> Self;
 }
 
 impl ReturnValueExt for Promise {
-    fn stub_return_bytes(self, len: u64) -> Self {
+    fn stub_return_bytes(self, len: u32) -> Self {
         self.function_call_weight(
             "stub_return_bytes",
-            len.to_le_bytes().to_vec(),
+            borsh::to_vec(&len).unwrap(),
             NearToken::ZERO,
             Gas::from_ggas(0),
             GasWeight(1),
@@ -41,7 +42,7 @@ impl ReturnValueExt for Promise {
 }
 
 /// Minimal stub contract used for integration tests.
-/// Uses `Remainder` to consume any state_init data without length prefix.
+/// Uses `Remainder` to consume any state init data without length prefix.
 #[derive(Default)]
 #[near(contract_state(key = b""))]
 pub struct Contract {
@@ -60,7 +61,7 @@ pub enum MTReceiverMode {
     AcceptAll,
     /// Refund all deposited amounts
     RefundAll,
-    /// Return u128::MAX for each token (malicious refund attempt)
+    /// Return `u128::MAX` for each token (malicious refund attempt)
     MaliciousRefund,
     ReturnValue(U128),
     ReturnValues(Vec<U128>),
@@ -75,7 +76,7 @@ pub enum MTReceiverMode {
         refund_amounts: Vec<U128>,
     },
     /// Return raw bytes of specified length (for testing large return values)
-    ReturnBytes(U128),
+    ReturnBytes(u32),
 }
 
 #[near]
@@ -115,7 +116,7 @@ impl MultiTokenReceiver for Contract {
                 .then(Self::ext(env::current_account_id()).return_refunds(refund_amounts))
                 .into(),
             MTReceiverMode::ReturnBytes(len) => Promise::new(env::current_account_id())
-                .stub_return_bytes(len.0.try_into().unwrap())
+                .stub_return_bytes(len)
                 .into(),
         }
     }

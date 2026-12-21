@@ -31,9 +31,6 @@ defuse-poa-factory = { workspace = true, optional = true, features = ["contract"
 defuse-serde-utils = { workspace = true, optional = true, features = ["base64"] }
 defuse-test-utils = { workspace = true, optional = true }
 
-[package.metadata.cargo-machete]
-ignored = ["near-sdk"] # needed only for unit-tesing
-
 [features]
 defuse = ["dep:defuse", "dep:defuse-serde-utils", "dep:defuse-test-utils"]
 deployer = ["dep:defuse-global-deployer"]

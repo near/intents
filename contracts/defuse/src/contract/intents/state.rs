@@ -187,7 +187,7 @@ impl State for Contract {
 
             owner
                 .token_balances
-                .sub(token_id.clone(), amount)
+                .sub(token_id, amount)
                 .ok_or(DefuseError::BalanceOverflow)?;
         }
 

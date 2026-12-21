@@ -10,7 +10,7 @@ repository.workspace = true
 [lib]
 doc = false
 
-[dependencies]
+[dev-dependencies]
 anyhow.workspace = true
 arbitrary.workspace = true
 borsh.workspace = true

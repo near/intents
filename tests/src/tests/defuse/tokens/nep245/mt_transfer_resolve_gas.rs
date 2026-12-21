@@ -184,11 +184,11 @@ async fn run_resolve_gas_test(
 
     println!("Non-existent account: {non_existent_account}");
 
-    assert!(
+    assert_eq!(
         env.mt_tokens_for_owner(env.defuse.contract_id(), &non_existent_account, ..=2)
             .await
-            .unwrap()
-            .is_empty(),
+            .unwrap(),
+        [].as_slice(),
     );
 
     println!("max transfer amount: {}", amounts.iter().max().unwrap());
@@ -216,11 +216,11 @@ async fn run_resolve_gas_test(
     // Assert that a refund happened, since the receiver is non-existent.
     // This is necessary because near-workspaces fails if *any* of the receipts fail within a call.
     // If this doesn't happen, it means that the last call failed at mt_transfer_resolve(). REALLY BAD, BECAUSE NO REFUND HAPPENED!
-    assert!(
+    assert_eq!(
         env.mt_tokens_for_owner(env.defuse.contract_id(), &non_existent_account, ..=2)
             .await
-            .unwrap()
-            .is_empty(),
+            .unwrap(),
+        [].as_slice(),
     );
 
     let longest_emited_log = res.logs().map(str::len).max().unwrap();
