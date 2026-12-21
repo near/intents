@@ -1,0 +1,61 @@
+name: Build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: "Reproducible build: ${{ matrix.target }}"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - defuse
+          - defuse/far
+          - defuse-escrow-swap
+          - defuse-global-deployer
+          - defuse-outlayer-app
+          - defuse-poa-factory
+          - defuse-poa-token
+          - defuse-poa-token/no_registration
+          - defuse-treasury-logger
+          - defuse-wallet-ed25519
+          - defuse-wallet-no-sign
+          - defuse-wallet-webauthn-ed25519
+          - defuse-wallet-webauthn-p256
+          - multi-token-receiver-stub
+    steps:
+      - name: Install Dependencies
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        with:
+          packages: libudev-dev # dependency for cargo-near
+          version: 1.0
+      - name: Checkout sources
+        uses: actions/checkout@v7.0.1
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-all-crates: "true" # yes, it's a string
+      - name: Set up cargo-binstall
+        uses: cargo-bins/cargo-binstall@v1.31.0
+        with:
+          version: "1.31.0"
+          verify-attestation: "true"
+      - name: Install cargo-near
+        working-directory: ${{ runner.temp }}
+        run: |
+          cargo binstall --no-confirm --strategies crate-meta-data,compile \
+            --locked cargo-near@0.24.0
+      - name: Build Reproducible WASM
+        run: make REPRODUCIBLE=1 '${{ matrix.target }}'
+      - name: Upload Reproducible WASM
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ./res/*.wasm
+          archive: false
+          if-no-files-found: error

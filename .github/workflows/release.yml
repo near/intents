@@ -5,27 +5,28 @@ on:
     tags: ["*/v*"]
 
 jobs:
-  build_and_upload_reproducible:
-    name: Build and Upload Reproducible Contract
+  build:
+    uses: ./.github/workflows/build.yml
+
+  release:
+    name: Create draft release
+    needs: build
     runs-on: ubuntu-latest
     permissions:
-      contents: write  # Required to create the release and upload assets
+      contents: write # Required to create the release and upload assets
     steps:
-      - name: Checkout sources
-        uses: actions/checkout@v7.0.1
+      - name: Download Reproducible WASM
+        uses: actions/download-artifact@v8.0.2
         with:
-          ref: ${{ github.ref }}
-
-      - name: Install cargo-near
-        run: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/near/cargo-near/releases/download/cargo-near-v0.24.0/cargo-near-installer.sh | sh
-        
-      - name: Build Reproducible WASM
-        run: make REPRODUCIBLE=1
+          pattern: "*.wasm"
+          merge-multiple: true
+          path: ./res
 
       # Releases are immutable once published, so CI only prepares a draft with
       # the WASM attached. A maintainer writes the notes and publishes it.
       - name: Create draft release with WASM
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" res/* --draft --verify-tag --title "$TAG" --generate-notes
+        run: gh release create "$TAG" res/*.wasm --draft --verify-tag --title "$TAG" --generate-notes
