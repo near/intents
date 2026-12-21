@@ -1,20 +1,20 @@
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["*/v*"]
 
 jobs:
   build_and_upload_reproducible:
     name: Build and Upload Reproducible Contract
     runs-on: ubuntu-latest
     permissions:
-      contents: write  # Required to upload assets to release
+      contents: write  # Required to create the release and upload assets
     steps:
       - name: Checkout sources
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.ref }}
 
       - name: Install cargo-near
         run: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/near/cargo-near/releases/download/cargo-near-v0.24.0/cargo-near-installer.sh | sh
@@ -22,11 +22,10 @@ jobs:
       - name: Build Reproducible WASM
         run: make REPRODUCIBLE=1
 
-      - name: Upload WASM to Release
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          tag: ${{ github.event.release.tag_name }}
-          file: res/*
-          file_glob: true
-          overwrite: true
+      # Releases are immutable once published, so CI only prepares a draft with
+      # the WASM attached. A maintainer writes the notes and publishes it.
+      - name: Create draft release with WASM
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" res/* --draft --verify-tag --title "$TAG" --generate-notes
