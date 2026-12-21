@@ -1087,7 +1087,7 @@ dependencies = [
  "defuse-nep245",
  "defuse-randomness",
  "defuse-serde-utils",
- "defuse-tests",
+ "defuse-test-utils",
  "defuse-wnear",
  "futures",
  "impl-tools 0.13.0",

@@ -122,8 +122,6 @@ defuse-randomness.path = "crates/testing/randomness"
 defuse-sandbox.path = "crates/testing/sandbox"
 defuse-test-utils.path = "crates/testing/utils"
 
-defuse-tests.path = "tests"
-
 cargo-near-build = "0.11.5"
 near-account-id = "3.0.0"
 near-contract-standards = "5.33.0"
