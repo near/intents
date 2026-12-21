@@ -33,7 +33,7 @@ jobs:
     permissions:
       contents: write # Required to create the release and upload assets
     steps:
-      - name: Download Reproducible WASM
+      - name: Download Reproducible WASMs
         uses: actions/download-artifact@v8.0.2
         with:
           pattern: "*.wasm"
@@ -42,7 +42,7 @@ jobs:
 
       # Releases are immutable once published, so CI only prepares a draft with
       # the WASM attached. A maintainer writes the notes and publishes it.
-      - name: Create draft release with WASM
+      - name: Create draft release with WASMs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
