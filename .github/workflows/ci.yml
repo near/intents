@@ -13,9 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout sources
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
       - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
       - name: Download taplo
         run: curl -fsSL https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-x86_64.gz | gzip -d - > /usr/local/bin/taplo && chmod +x /usr/local/bin/taplo
       - name: Check formatting
@@ -27,14 +27,14 @@ jobs:
     needs: fmt
     steps:
       - name: Install Dependencies
-        uses: awalsh128/cache-apt-pkgs-action@v1
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
         with:
           packages: libudev-dev # libudev-dev for cargo-near
           version: 1.0
       - name: Checkout sources
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
       - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-all-crates: "true" # yes, it's a string
@@ -75,14 +75,14 @@ jobs:
           - multi-token-receiver-stub
     steps:
       - name: Install Dependencies
-        uses: awalsh128/cache-apt-pkgs-action@v1
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
         with:
           packages: libudev-dev # dependency for cargo-near
           version: 1.0
       - name: Checkout sources
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
       - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-all-crates: "true" # yes, it's a string
@@ -98,7 +98,7 @@ jobs:
       - name: Build Reproducible WASM and calculate checksum
         run: make REPRODUCIBLE=1 '${{ matrix.target }}'
       - name: Upload Reproducible WASM
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           path: ./res/*.wasm
           archive: false
@@ -110,19 +110,19 @@ jobs:
     needs: build
     steps:
       - name: Install Dependencies
-        uses: awalsh128/cache-apt-pkgs-action@v1
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
         with:
           packages: libudev-dev # libudev-dev for cargo-near
           version: 1.0
       - name: Checkout sources
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
       - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-all-crates: "true" # yes, it's a string
       - name: Download Artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           pattern: "*.wasm"
           merge-multiple: true
@@ -137,7 +137,7 @@ jobs:
     name: Security Audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - uses: rustsec/actions/cargo-audit-install@main
         with:
           version: "0.23.0"
