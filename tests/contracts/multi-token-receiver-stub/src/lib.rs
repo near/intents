@@ -3,7 +3,8 @@ use defuse::intents::ext_intents;
 use defuse_borsh_utils::{As, Remainder};
 use defuse_nep245::{TokenId, receiver::MultiTokenReceiver};
 use near_sdk::{
-    AccountId, Gas, GasWeight, NearToken, Promise, PromiseOrValue, env, json_types::U128, near,
+    AccountId, Gas, GasWeight, NearToken, Promise, PromiseOrValue, borsh, env, json_types::U128,
+    near,
 };
 use serde::{Deserialize, Serialize};
 
@@ -25,14 +26,14 @@ pub extern "C" fn stub_return_bytes() {
 }
 
 trait ReturnValueExt: Sized {
-    fn stub_return_bytes(self, len: u64) -> Self;
+    fn stub_return_bytes(self, len: u32) -> Self;
 }
 
 impl ReturnValueExt for Promise {
-    fn stub_return_bytes(self, len: u64) -> Self {
+    fn stub_return_bytes(self, len: u32) -> Self {
         self.function_call_weight(
             "stub_return_bytes",
-            len.to_le_bytes().to_vec(),
+            borsh::to_vec(&len).unwrap(),
             NearToken::ZERO,
             Gas::from_ggas(0),
             GasWeight(1),
@@ -75,7 +76,7 @@ pub enum MTReceiverMode {
         refund_amounts: Vec<U128>,
     },
     /// Return raw bytes of specified length (for testing large return values)
-    ReturnBytes(U128),
+    ReturnBytes(u32),
 }
 
 #[near]
@@ -115,7 +116,7 @@ impl MultiTokenReceiver for Contract {
                 .then(Self::ext(env::current_account_id()).return_refunds(refund_amounts))
                 .into(),
             MTReceiverMode::ReturnBytes(len) => Promise::new(env::current_account_id())
-                .stub_return_bytes(len.0.try_into().unwrap())
+                .stub_return_bytes(len)
                 .into(),
         }
     }
