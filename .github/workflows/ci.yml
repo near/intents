@@ -39,7 +39,7 @@ jobs:
         run: make doc
 
   build:
-    name: "Reproducible WASM build: ${{ matrix.target }}"
+    name: Reproducible WASM build
     needs: check
     strategy:
       fail-fast: false

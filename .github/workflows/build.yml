@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: "Reproducible WASM build: ${{ inputs.target }}"
+    name: ${{ inputs.target }}
     runs-on: ubuntu-latest
     steps:
       - name: Install Dependencies

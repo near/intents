@@ -6,6 +6,7 @@ on:
 
 jobs:
   build:
+    name: Reproducible WASM build
     if: github.event.created
     strategy:
       fail-fast: false
