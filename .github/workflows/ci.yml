@@ -38,10 +38,6 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-all-crates: "true" # yes, it's a string
-      - name: Add CACHEDIR.TAG
-        run: |
-          mkdir -p target res
-          echo 'Signature: 8a477f597d28d172789f06886806bc55' | tee target/CACHEDIR.TAG res/CACHEDIR.TAG > /dev/null
       - name: Run clippy for workspace
         run: make check
       - name: Check docs
@@ -82,10 +78,6 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-all-crates: "true" # yes, it's a string
-      - name: Add CACHEDIR.TAG
-        run: |
-          mkdir -p target res
-          echo 'Signature: 8a477f597d28d172789f06886806bc55' | tee target/CACHEDIR.TAG res/CACHEDIR.TAG > /dev/null
       - name: Install Cargo Plugins
         run: |
           if [ "$(cargo-near --version 2>/dev/null)" != 'cargo-near 0.24.0' ]; then
