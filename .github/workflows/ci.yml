@@ -26,11 +26,6 @@ jobs:
     runs-on: ubuntu-latest
     needs: fmt
     steps:
-      - name: Install Dependencies
-        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: libudev-dev # libudev-dev for cargo-near
-          version: 1.0
       - name: Checkout sources
         uses: actions/checkout@v7.0.1
       - name: Install Rust
@@ -78,11 +73,16 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-all-crates: "true" # yes, it's a string
+      - name: Set up cargo-binstall
+        uses: cargo-bins/cargo-binstall@main
+        with:
+          version: "1.31.0"
+          verify-attestation: "true"
       - name: Install Cargo Plugins
+        working-directory: ${{ runner.temp }}
         run: |
-          if [ "$(cargo-near --version 2>/dev/null)" != 'cargo-near 0.24.0' ]; then
-            cargo install cargo-near --version 0.24.0 --locked --force
-          fi
+          cargo binstall --no-confirm --strategies crate-meta-data,compile \
+            --locked cargo-near@0.24.0
       - name: Build Reproducible WASM and calculate checksum
         run: make REPRODUCIBLE=1 '${{ matrix.target }}'
       - name: Upload Reproducible WASM
@@ -97,11 +97,6 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
-      - name: Install Dependencies
-        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: libudev-dev # libudev-dev for cargo-near
-          version: 1.0
       - name: Checkout sources
         uses: actions/checkout@v7.0.1
       - name: Install Rust
