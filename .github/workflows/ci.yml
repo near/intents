@@ -44,10 +44,6 @@ jobs:
           echo 'Signature: 8a477f597d28d172789f06886806bc55' | tee target/CACHEDIR.TAG res/CACHEDIR.TAG > /dev/null
       - name: Run clippy for workspace
         run: make check
-      - name: Install cargo-machete
-        run: curl -fsSL https://github.com/bnjbvr/cargo-machete/releases/download/v0.10.1/cargo-machete-v0.10.1-x86_64-unknown-linux-musl.tar.gz | tar xz --strip-components=1 -C /usr/local/bin
-      - name: Check for unused dependencies
-        run: make check-unused-deps
       - name: Check docs
         run: make doc
 

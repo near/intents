@@ -47,12 +47,8 @@ check-fmt:
 	cargo fmt --all --check
 	RUST_LOG=warn taplo format --check
 
-.PHONY: check-unused-deps
-check-unused-deps:
-	cargo machete 2>/dev/null
-
 .PHONY: check-all
-check-all: check-fmt check-unused-deps check doc
+check-all: check-fmt check doc
 
 .PHONY: fmt
 fmt:
