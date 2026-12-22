@@ -112,19 +112,19 @@ where
     #[inline]
     fn w_set_signature_mode(&mut self, enable: bool) {
         self.execute_extension(Request::new().internal([WalletOp::set_signature_mode(enable)])) // TODO
-            .unwrap_or_else(|err| err.panic())
+            .unwrap_or_else(|err| err.panic());
     }
 
     #[inline]
     fn w_add_extension(&mut self, account_id: AccountId) {
         self.execute_extension(Request::new().internal([WalletOp::add_extension(account_id)])) // TODO
-            .unwrap_or_else(|err| err.panic())
+            .unwrap_or_else(|err| err.panic());
     }
 
     #[inline]
     fn w_remove_extension(&mut self, account_id: AccountId) {
         self.execute_extension(Request::new().internal([WalletOp::remove_extension(account_id)])) // TODO
-            .unwrap_or_else(|err| err.panic())
+            .unwrap_or_else(|err| err.panic());
     }
 
     #[inline]

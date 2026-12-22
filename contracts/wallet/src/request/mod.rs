@@ -7,8 +7,7 @@ pub use defuse_near_promise::*;
 /// A request containing internal [operations](WalletOp) to apply and external
 /// [promises](NearPromise) to create.
 ///
-/// Used directly by [extensions](crate::contract::Wallet::w_execute_extension)
-/// and wrapped in signed [on-chain messages](crate::OnchainMessage).
+/// Used in signed [on-chain messages](crate::OnchainMessage).
 #[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]
 #[cfg_attr(
     feature = "serde",
