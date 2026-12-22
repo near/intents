@@ -1,6 +1,6 @@
 # Global Deployer
 
-A minimal contract for managing global contract code on deterministic ([NEP-616](https://github.com/near/NEPs/blob/master/neps/nep-0616.md)) accounts. It implements the upgrade mechanism for [NEP-591 Global Contracts](https://github.com/near/NEPs/blob/master/neps/nep-0591.md).
+A minimal contract for managing [NEP-591 Global Contracts](https://github.com/near/NEPs/blob/master/neps/nep-0591.md). You can initialize a deployer on a [NEP-616 deterministic account](https://github.com/near/NEPs/blob/master/neps/nep-0616.md) or a [NEP-655 universal account](https://github.com/near/NEPs/blob/master/neps/nep-0655.md).
 
 ## Two-Step Deployment
 
@@ -162,26 +162,38 @@ flowchart TD
 
 ### Deployed Instances
 
-The Outlayer hierarchy is bootstrapped on mainnet under an admin identity controlled by a DAO, `gdpl.near`, rather than a plain NEAR account.
-
-`gdpl.near` derives an ed25519 key via the [Chain Signatures](https://github.com/near/mpc) signer contract (`v1.signer`):
-
-```sh
-near contract call-function as-read-only v1.signer derived_public_key json-args '{
-  "path": "global deployer admin",
-  "predecessor": "gdpl.near",
-  "domain_id": 1
-}' network-config mainnet-fastnear now
-# "ed25519:HoacxHqBSbTVTKnokozyy4K6HrVz7thDRdneiBXVB3it"
-```
-
-The implicit account ID derived from that key, [`f9a9b8dfb0f2fa5033c761f6cae5fdae5ffc8c77b2463428a297cce11fc7f3d5`](https://nearblocks.io/address/f9a9b8dfb0f2fa5033c761f6cae5fdae5ffc8c77b2463428a297cce11fc7f3d5), is used as the owner/admin for every mutable contract in this hierarchy.
-
-**Why**: NEAR's MPC network ([near/mpc](https://github.com/near/mpc)) derives keys via threshold signing, so no single party — including the DAO — ever holds the private key, and the same derivation yields an identical implicit account on every chain that supports it. This gives the DAO one cross-chain admin identity with no exposed private key.
-
 #### Mainnet
 
+| Type | Account ID or code hash |
+|---|---|
+| Immutable Global Deployer (by hash) | [`279HyAtK8ZzfjxNyxAuaeLcrtxX3HtQ5GdeEqMCF9tv4`](https://nearblocks.io/txns/2T3sBAUTZsJ6VtToUWUoPUYPCnK6Qavn9dBxm5G7Uu8e) |
+| Mutable Global Deployer (by account ID) | [`0usv6sh548shahkk15536brzbg02rn7enfbmrb1e3dcgwkznfxaerg`](https://nearblocks.io/address/0usv6sh548shahkk15536brzbg02rn7enfbmrb1e3dcgwkznfxaerg) |
+| Wallet (no-sign) controller | TBD |
+| Wallet (webauthn p256) controller | TBD |
+| Wallet (webauthn ed25519) controller | TBD |
+| Outlayer App controller | TBD |
+
+Both deployers use the [`global-deployer/v0.3.0` WASM](https://github.com/near/intents/releases/download/global-deployer%2Fv0.3.0/defuse-global-deployer.wasm). The immutable deployment has only a code hash. The mutable deployer is a universal account with [`0ur1s4zkt257xxs9mcwy9v0687zv2hw34xp62r60qac58x78btsaf0`](https://nearblocks.io/address/0ur1s4zkt257xxs9mcwy9v0687zv2hw34xp62r60qac58x78btsaf0) as its owner.
+
+#### Testnet
+
+The earlier testnet deployments are still available at these identifiers. The mainnet `v0.3.0` deployments listed above are not on testnet.
+
 | Type | Address |
+|---|---|
+| Immutable Global Deployer (by hash) | `37osLHRQ8KsJx1YwXJbPcd2wfKHP5KjtKawnrfjjaD3J` |
+| Mutable Global Deployer (by account ID) | [`0s7876eb5ba4f1d97eb53a53903a86bd211c71b3b1`](https://testnet.nearblocks.io/address/0s7876eb5ba4f1d97eb53a53903a86bd211c71b3b1) |
+
+#### Deprecated
+
+New mainnet deployments use NEP-655 universal account IDs (`0u`). The previous mainnet deployments based on NEP-616 deterministic account IDs (`0s`) are deprecated for new integrations. Existing accounts keep their addresses.
+
+<details>
+<summary>Show deprecated addresses</summary>
+
+**Previous mainnet deployments**
+
+| Type | Account ID or code hash |
 |---|---|
 | Immutable Global Deployer (by hash) | `37osLHRQ8KsJx1YwXJbPcd2wfKHP5KjtKawnrfjjaD3J` |
 | Mutable Global Deployer (by account ID) | [`0s7876eb5ba4f1d97eb53a53903a86bd211c71b3b1`](https://nearblocks.io/address/0s7876eb5ba4f1d97eb53a53903a86bd211c71b3b1) |
@@ -190,27 +202,7 @@ The implicit account ID derived from that key, [`f9a9b8dfb0f2fa5033c761f6cae5fda
 | Wallet (webauthn ed25519) controller | [`0sa7ed6ace79f0fd97313c465fd72a774990048501`](https://nearblocks.io/address/0sa7ed6ace79f0fd97313c465fd72a774990048501) |
 | Outlayer App controller | [`0sc0ec4b3e260f1bf2da6072ce6fa4493b072222dd`](https://nearblocks.io/address/0sc0ec4b3e260f1bf2da6072ce6fa4493b072222dd) |
 
-The immutable Global Deployer (by hash) is not a `StateInit`'d account — it's just the WASM referenced by its own code hash, so it has no `owner_id`. The other five entries are deterministic accounts that follow the same [Bootstrap Process](#bootstrap-process) as above, with the MPC-derived implicit account as owner throughout.
-
-The contracts above were built deterministically from repository revision [`32a7836f825e8c984c26149f4456793ec7e3d49a`](https://github.com/near/intents/commit/32a7836f825e8c984c26149f4456793ec7e3d49a). The build artifact is available from [this GitHub Actions run](https://github.com/near/intents/actions/runs/32236966092), and can be reproduced locally with `cargo near build reproducible-wasm`.
-
-#### Testnet
-
-Only the base Global Deployer instances are deployed on testnet so far:
-
-| Type | Address |
-|---|---|
-| Immutable Global Deployer (by hash) | `37osLHRQ8KsJx1YwXJbPcd2wfKHP5KjtKawnrfjjaD3J` |
-| Mutable Global Deployer (by account ID) | [`0s7876eb5ba4f1d97eb53a53903a86bd211c71b3b1`](https://testnet.nearblocks.io/address/0s7876eb5ba4f1d97eb53a53903a86bd211c71b3b1) |
-
-These are the same addresses as on mainnet. The immutable deployer is addressed by the WASM's hash, which doesn't depend on the network. The mutable deployer's address is derived from the referenced global contract code plus the full `StateInit` storage (`owner_id`, `code_hash`, and `approved_hash`) — for this base deployer, `code_hash` and `approved_hash` are left at their default all-zero value (`0000…0000`), and only `owner_id` is set. The deterministic `AccountId` is identical on every chain only because all of these — the referenced GD code, `owner_id`, and the zeroed `code_hash`/`approved_hash` — are the same on both networks, including the owner being the same MPC-derived implicit account.
-
-#### Deprecated
-
-These earlier deployments have been superseded by the ones above. As far as we know, they were never used by anyone.
-
-<details>
-<summary>Show deprecated addresses</summary>
+**Older deprecated deployments**
 
 | Network | Type | Account / Hash |
 | --------- | ------ | ---------------- |
@@ -282,9 +274,9 @@ Use `-q` / `--quiet` to suppress stderr and emit only JSON, useful for piping in
 
 ```sh
 near contract state-init \
-  use-global-account-id 0s384bfa53f1718c7f53eaaa1b43c55e2aea3ef309 \
+  use-global-account-id 0usv6sh548shahkk15536brzbg02rn7enfbmrb1e3dcgwkznfxaerg \
   data-from-json "$(near gds \
     --owner-id intents.sputnik-dao.near --index 42 \
     --pre-approve 0x6c71114931fe91153b868f2cb29c5db70e59677d6d2e40404b3b9044d8052266 \
-    --quiet)"
+    --quiet)" no-access-keys
 ```
