@@ -1,9 +1,11 @@
 pub mod actions;
+#[cfg(feature = "near-contract")]
+pub mod contract;
 
 pub use near_account_id::{AccountId, AccountIdRef};
 pub use near_gas::NearGas as Gas;
 pub use near_global_contracts::{
-    GlobalContractId, RawStateInit, UniversalStateInit, UniversalStateInitV1,
+    GlobalContractId, PublicKeyHandle, RawStateInit, UniversalStateInit, UniversalStateInitV1,
 };
 pub use near_token::NearToken;
 

@@ -16,12 +16,11 @@ pub use defuse_mpc_signer as mpc;
 use defuse_wallet::offchain::OffchainMessage;
 pub use defuse_wallet::*;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use serde_with::serde_as;
 #[cfg(feature = "tracing")]
 use tracing::{Span, instrument, record_all};
 
-use crate::{actions::FunctionCall, nonces::ConcurrentNonces};
+use crate::nonces::ConcurrentNonces;
 
 pub use self::signer::*;
 
@@ -530,14 +529,7 @@ impl Wallet {
                 .as_extension_chain()
                 .iter()
                 .rfold(request, |request, extension| {
-                    NearPromise::new(extension)
-                        .function_call(
-                            FunctionCall::name("w_execute_extension")
-                                .attach_deposit(NearToken::from_yoctonear(1))
-                                .gas(request.estimate_gas())
-                                .args_json(json!({ "request": request })),
-                        )
-                        .into()
+                    request.as_extension_of(extension).into()
                 }),
         }
     }

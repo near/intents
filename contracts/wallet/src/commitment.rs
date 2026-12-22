@@ -4,7 +4,7 @@
 /// authenticated proof.
 ///
 /// For example, committing to a hash of the public key lets the wallet initialize and accept
-/// [extension requests](crate::contract::Wallet::w_execute_extension) without publishing the key.
+/// [extension requests](crate::contract::Proxy::w_proxy) without publishing the key.
 /// Anyone who sees a proof containing the key learns it.
 #[must_use]
 #[cfg_attr(feature = "arbitrary", derive(::arbitrary::Arbitrary))]

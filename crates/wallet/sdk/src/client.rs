@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use defuse_wallet::{Commitment, Request, Timestamp};
+use defuse_wallet::{Commitment, Timestamp};
 use near_kit::{AccountId, AccountIdRef, NearToken};
 
 use crate::SignedOnchainMessage;
@@ -13,9 +13,17 @@ pub trait WalletContract {
     #[call]
     fn w_execute_signed(&mut self, #[args] signed: &SignedOnchainMessage);
 
-    /// See [`w_execute_extension()`](defuse_wallet::contract::Wallet::w_execute_extension) method.
+    /// See [`w_set_signature_mode()`](defuse_wallet::contract::Wallet::w_set_signature_mode) method.
     #[call(deposit = NearToken::from_yoctonear(1))]
-    fn w_execute_extension(&mut self, request: &Request);
+    fn w_set_signature_mode(&mut self, enable: bool);
+
+    /// See [`w_add_extension()`](defuse_wallet::contract::Wallet::w_add_extension) method.
+    #[call(deposit = NearToken::from_yoctonear(1))]
+    fn w_add_extension(&mut self, account_id: &AccountIdRef);
+
+    /// See [`w_remove_extension()`](defuse_wallet::contract::Wallet::w_remove_extension) method.
+    #[call(deposit = NearToken::from_yoctonear(1))]
+    fn w_remove_extension(&mut self, account_id: &AccountIdRef);
 
     /// See [`w_subwallet_id()`](defuse_wallet::contract::Wallet::w_subwallet_id) method.
     fn w_subwallet_id(&self) -> u32;

@@ -7,6 +7,9 @@ use crate::NonceError;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum ContractError {
+    #[error("no promises were given, at least one is required")]
+    EmptyPromises,
+
     #[error("extension '{0}' is already enabled")]
     ExtensionEnabled(AccountId),
 
