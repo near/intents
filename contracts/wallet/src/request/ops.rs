@@ -1,3 +1,5 @@
+#[cfg(feature = "serde")]
+use defuse_near_promise::actions::FunctionCall;
 use near_account_id::AccountId;
 
 /// An internal operation to perform on wallet-contract's [state](crate::State).
@@ -61,6 +63,28 @@ impl WalletOp {
     pub fn remove_extension(account_id: impl Into<AccountId>) -> Self {
         Self::RemoveExtension {
             account_id: account_id.into(),
+        }
+    }
+
+    // TODO: docs, rename?
+    #[cfg(feature = "serde")]
+    pub fn as_extension_call(&self) -> FunctionCall {
+        use defuse_near_promise::{Gas, NearToken};
+        use serde_json::json;
+
+        match self {
+            Self::SetSignatureMode { enable } => FunctionCall::name("w_set_signature_mode")
+                .attach_deposit(NearToken::from_yoctonear(1))
+                .gas_exact(Gas::from_tgas(5)) // TODO: is it enough gas
+                .args_json(json!({"enable": enable})),
+            Self::AddExtension { account_id } => FunctionCall::name("w_add_extension")
+                .attach_deposit(NearToken::from_yoctonear(1))
+                .gas_exact(Gas::from_tgas(5))
+                .args_json(json!({"account_id": account_id})),
+            Self::RemoveExtension { account_id } => FunctionCall::name("w_remove_extension")
+                .attach_deposit(NearToken::from_yoctonear(1))
+                .gas_exact(Gas::from_tgas(5))
+                .args_json(json!({"account_id": account_id})),
         }
     }
 }

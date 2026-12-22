@@ -81,6 +81,7 @@ impl Request {
     /// promises in this request
     #[cfg(feature = "borsh")]
     pub fn estimate_gas(&self) -> Gas {
+        // TODO: estimate when converted via `self.as_extension_of(wallet_id)`?
         const BASE: Gas = Gas::from_tgas(5);
         const PER_INTERNAL_OP: Gas = Gas::from_ggas(100);
 
@@ -92,6 +93,36 @@ impl Request {
             .iter()
             .map(NearPromise::estimate_gas)
             .fold(gas, Gas::saturating_add)
+    }
+
+    // TODO: docs
+    #[cfg(feature = "serde")]
+    pub fn as_extension_of(&self, wallet_id: impl Into<AccountId>) -> NearPromise {
+        use defuse_near_promise::actions::FunctionCall;
+
+        let mut p = NearPromise::new(wallet_id).add_actions(
+            self.internal
+                .iter()
+                .map(WalletOp::as_extension_call)
+                .map(Into::into),
+        );
+        if !self.external.is_empty() {
+            use serde_json::json;
+
+            p = p.function_call(
+                FunctionCall::name("w_proxy")
+                    .attach_deposit(NearToken::from_yoctonear(1)) // TODO: custom attached deposit?
+                    .gas(
+                        self.external
+                            .iter()
+                            .map(NearPromise::estimate_gas)
+                            .fold(Gas::from_gas(0), Gas::saturating_add),
+                    ) // TODO: exact gas?
+                    .args_json(json!({"promises": &self.external})),
+            );
+        }
+
+        p
     }
 }
 

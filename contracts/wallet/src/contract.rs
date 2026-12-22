@@ -51,16 +51,10 @@ pub trait Wallet: Proxy {
     ///   or signatures are [currently disabled](WalletOp::SetSignatureMode)
     fn w_execute_signed(&mut self, msg: OnchainMessage, proof: Base64VecU8);
 
-    // TODO: replace with per-op methods
-    /// Execute a request from an [enabled extension](WalletOp::AddExtension).
-    ///
-    /// SHOULD be `#[payable]` and accept ANY **non-zero** attached deposit.
-    ///
-    /// MUST panic in following cases:
-    /// * zero deposit was attached
-    /// * [`env::predecessor_account_id()`](near_sdk::env::predecessor_account_id)
-    ///   extension is not enabled
-    fn w_execute_extension(&mut self, request: Request);
+    // TODO: docs
+    fn w_set_signature_mode(&mut self, enable: bool); // TODO: return whether was enabled?
+    fn w_add_extension(&mut self, account_id: AccountId); // TODO: return whether was added?
+    fn w_remove_extension(&mut self, account_id: AccountId); // TODO: return whether was removed?
 
     /// Returns [`subwallet_id`](field@State::subwallet_id).
     fn w_subwallet_id(&self) -> u32;
@@ -73,11 +67,13 @@ pub trait Wallet: Proxy {
 
     /// Returns whether an extension with given `account_id` is currently
     /// enabled. If true, this `account_id` SHOULD be allowed to call
-    /// [`w_execute_extension()`](Self::w_execute_extension).
+    /// [`w_proxy()`](Proxy::w_proxy).
+    // TODO: and op-related methods
     fn w_is_extension_enabled(&self, account_id: AccountId) -> bool;
 
     /// Returns a set of currently enabled extensions. Each returned account
-    /// id SHOULD be allowed to call [`w_execute_extension()`](Self::w_execute_extension).
+    /// id SHOULD be allowed to call [`w_proxy()`](Proxy::w_proxy).
+    // TODO: and op-related methods
     fn w_extensions(&self) -> BTreeSet<AccountId>;
 
     /// Returns a timeout (in seconds), i.e. maximum validity timespan for
@@ -114,9 +110,21 @@ where
     }
 
     #[inline]
-    fn w_execute_extension(&mut self, request: Request) {
-        self.execute_extension(request)
-            .unwrap_or_else(|err| err.panic());
+    fn w_set_signature_mode(&mut self, enable: bool) {
+        self.execute_extension(Request::new().internal([WalletOp::set_signature_mode(enable)])) // TODO
+            .unwrap_or_else(|err| err.panic())
+    }
+
+    #[inline]
+    fn w_add_extension(&mut self, account_id: AccountId) {
+        self.execute_extension(Request::new().internal([WalletOp::add_extension(account_id)])) // TODO
+            .unwrap_or_else(|err| err.panic())
+    }
+
+    #[inline]
+    fn w_remove_extension(&mut self, account_id: AccountId) {
+        self.execute_extension(Request::new().internal([WalletOp::remove_extension(account_id)])) // TODO
+            .unwrap_or_else(|err| err.panic())
     }
 
     #[inline]
@@ -539,12 +547,18 @@ macro_rules! wallet {
                 self.0.w_execute_signed(msg, proof);
             }
 
-            /// Execute a request from an enabled extension.
-            ///
-            /// Requires at least 1yN attached.
+            // TODO: docs
             #[payable]
-            fn w_execute_extension(&mut self, request: $crate::Request) {
-                self.0.w_execute_extension(request);
+            fn w_set_signature_mode(&mut self, enable: bool) {
+                self.0.w_set_signature_mode(enable);
+            }
+            #[payable]
+            fn w_add_extension(&mut self, account_id: $crate::AccountId) {
+                self.0.w_add_extension(account_id);
+            }
+            #[payable]
+            fn w_remove_extension(&mut self, account_id: $crate::AccountId) {
+                self.0.w_remove_extension(account_id);
             }
 
             /// Returns `subwallet_id`.
@@ -589,6 +603,7 @@ macro_rules! wallet {
 
         #[$crate::near_sdk::near]
         impl $crate::contract::Proxy for $contract {
+            // TODO: docs
             #[payable]
             fn w_proxy(&mut self, promises: ::std::vec::Vec<$crate::NearPromise>) -> $crate::near_sdk::Promise {
                 self.0.w_proxy(promises)

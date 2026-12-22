@@ -19,7 +19,6 @@ use near_kit::{
 use near_kit_sandbox::Sandbox;
 use rand::{rand_core::UnwrapErr, rngs::SysRng};
 use rstest::{fixture, rstest};
-use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 use tracing_subscriber::EnvFilter;
@@ -54,16 +53,9 @@ async fn rotate(
                         .args_json(
                             extension
                                 .sign_onchain_msg(
-                                    NearPromise::new(master.real_account_id()).function_call(
-                                        FunctionCall::name("w_execute_extension")
-                                            .attach_deposit(NearToken::from_yoctonear(1))
-                                            .args_json(json!({"request": Request::from(
-                                                WalletOp::SetSignatureMode {
-                                                    enable: false,
-                                                }),
-                                            }))
-                                            .gas(Gas::from_tgas(10)),
-                                    ),
+                                    Request::new()
+                                        .internal([WalletOp::set_signature_mode(false)])
+                                        .as_extension_of(master.real_account_id()),
                                 )
                                 .await
                                 .unwrap(),
@@ -226,18 +218,14 @@ async fn w_init(
         .unwrap();
 
     near.contract::<WalletContract>(near.account_id())
-        .w_execute_extension(&Request::new().internal([WalletOp::RemoveExtension {
-            account_id: near.account_id().into(),
-        }]))
+        .w_remove_extension(near.account_id())
         .await
         .unwrap()
         .checked()
         .expect_err("cannot accidentally delete itself from extension");
 
     near.contract::<WalletContract>(near.account_id())
-        .w_execute_extension(&Request::new().internal([WalletOp::AddExtension {
-            account_id: extension.account_id().clone(),
-        }]))
+        .w_add_extension(extension.account_id())
         .await
         .unwrap()
         .checked()
