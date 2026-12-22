@@ -10,6 +10,7 @@ mod nonces;
 mod request;
 mod schema;
 mod state;
+// TODO: pub modules?
 pub use self::{commitment::*, error::*, message::*, nonces::*, request::*, schema::*, state::*};
 
 #[doc(inline)]

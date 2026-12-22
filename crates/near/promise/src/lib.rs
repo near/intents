@@ -1,4 +1,6 @@
 pub mod actions;
+#[cfg(feature = "near-contract")]
+pub mod contract;
 
 pub use near_account_id::{AccountId, AccountIdRef};
 pub use near_gas::NearGas as Gas;

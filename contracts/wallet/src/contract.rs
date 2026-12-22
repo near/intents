@@ -18,6 +18,8 @@ use near_account_id::{AccountId, AccountIdRef};
 use near_sdk::{FunctionError, Promise, env, ext_contract, json_types::Base64VecU8};
 
 pub use crate::ContractError as Error;
+pub use defuse_near_promise::contract::{Proxy, ext_proxy};
+
 use crate::{
     Commitment, OnchainMessage, Request, SignatureScheme, State, WalletAuthorization, WalletOp,
     events::{Actor, WalletEvent},
@@ -34,7 +36,7 @@ pub type Result<T, E = Error> = ::core::result::Result<T, E>;
 ///   to wallet contracts from third-party contracts (e.g. extensions)
 /// * [crate documentation](crate) for an overview of Wallet Contracts
 #[ext_contract(ext_wallet)]
-pub trait Wallet {
+pub trait Wallet: Proxy {
     /// Execute a signed on-chain message.
     ///
     /// SHOULD be `#[payable]` and accept ANY attached deposit.
@@ -49,6 +51,7 @@ pub trait Wallet {
     ///   or signatures are [currently disabled](WalletOp::SetSignatureMode)
     fn w_execute_signed(&mut self, msg: OnchainMessage, proof: Base64VecU8);
 
+    // TODO: replace with per-op methods
     /// Execute a request from an [enabled extension](WalletOp::AddExtension).
     ///
     /// SHOULD be `#[payable]` and accept ANY **non-zero** attached deposit.
@@ -157,6 +160,15 @@ where
     }
 }
 
+impl<S: SignatureScheme> Proxy for WalletImpl<S> {
+    #[inline]
+    fn w_proxy(&mut self, promises: Vec<NearPromise>) -> Promise {
+        self.proxy(promises).unwrap_or_else(|err| err.panic())
+    }
+}
+
+impl<S: SignatureScheme> WalletImpl<S> {}
+
 impl<S> WalletImpl<S>
 where
     S: SignatureScheme,
@@ -242,6 +254,27 @@ where
         }
 
         Ok(())
+    }
+
+    fn proxy(&mut self, mut promises: Vec<NearPromise>) -> Result<Promise> {
+        // TODO: unify in a separate method
+        // prevent extensions FunctionCall access keys
+        if env::attached_deposit().is_zero() {
+            return Err(Error::InsufficientDeposit);
+        }
+
+        self.check_extension_enabled(&env::predecessor_account_id())?;
+
+        // maybe cleanup nonces from the storage as best-effort to make it
+        // available for further applying wallet-ops below
+        self.state.nonces.check_cleanup();
+
+        let last = promises.pop().ok_or(Error::EmptyPromises)?;
+        for promise in promises {
+            Self::build_promise(promise)?.detach();
+        }
+
+        Self::build_promise(last)
     }
 
     fn execute_op(&mut self, op: WalletOp, actor: Actor<'_>) -> Result<()> {
@@ -551,6 +584,14 @@ macro_rules! wallet {
             /// Returns a timestamp when nonces were last cleaned up.
             fn w_last_cleaned_at(&self) -> $crate::Timestamp {
                 self.0.w_last_cleaned_at()
+            }
+        }
+
+        #[$crate::near_sdk::near]
+        impl $crate::contract::Proxy for $contract {
+            #[payable]
+            fn w_proxy(&mut self, promises: ::std::vec::Vec<$crate::NearPromise>) -> $crate::near_sdk::Promise {
+                self.0.w_proxy(promises)
             }
         }
 

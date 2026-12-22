@@ -6,7 +6,7 @@ use near_account_id::AccountId;
     feature = "serde",
     derive(::serde::Serialize, ::serde::Deserialize),
     cfg_attr(feature = "schemars-v0_8", derive(::schemars::JsonSchema)),
-    serde(tag = "op", content = "payload", rename_all = "snake_case")
+    serde(rename_all = "snake_case")
 )]
 #[cfg_attr(
     feature = "borsh",
@@ -15,6 +15,7 @@ use near_account_id::AccountId;
     borsh(use_discriminant = true)
 )]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+// TODO: #[non_exhaustive]?
 #[repr(u8)]
 pub enum WalletOp {
     /// Enable or disable authentication by signature.

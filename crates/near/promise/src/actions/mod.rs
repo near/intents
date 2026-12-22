@@ -22,7 +22,7 @@ use derive_more::From;
     feature = "serde",
     derive(::serde::Serialize, ::serde::Deserialize),
     cfg_attr(feature = "schemars-v0_8", derive(::schemars::JsonSchema)),
-    serde(tag = "action", content = "payload", rename_all = "snake_case")
+    serde(rename_all = "snake_case")
 )]
 #[cfg_attr(
     feature = "borsh",
