@@ -15,6 +15,14 @@ pub trait Proxy {
     /// attched deposit. They MAY impose any additional restrictions, such as allowlists of
     /// receivers or supported actions.
     ///
+    /// # Security
+    ///
+    /// Callers of this method SHOULD NOT ultimately trust its [return value](near_sdk::env::promise_result_checked):
+    /// a failed returned promise is indistinuishable from failure of this very method. Moreover,
+    /// a malicious contract implementing this method can reorder, omit or substitute some of
+    /// specified promises, or simply return a fake successful result without creating any outgoing
+    /// calls.
+    ///
     /// # Panics
     ///
     /// Panics if `promises` is empty.

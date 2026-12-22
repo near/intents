@@ -27,6 +27,12 @@ use crate::{
 
 pub type Result<T, E = Error> = ::core::result::Result<T, E>;
 
+// TODO: docs, rename?
+// #[ext_contract(ext_relayed_wallet)]
+// pub trait RelayedWallet {
+//     fn w_execute_signed(&mut self, #[serializer(borsh)] payload: Vec<u8>);
+// }
+
 /// Common interface for all wallet variants.
 ///
 /// See:
@@ -51,8 +57,25 @@ pub trait Wallet: Proxy {
     ///   or signatures are [currently disabled](WalletOp::SetSignatureMode)
     fn w_execute_signed(&mut self, msg: OnchainMessage, proof: Base64VecU8);
 
-    // TODO: docs
+    /// Enable or disable authentication by signature.
+    ///
+    /// This method is allowed only for [enabled extensions](Self::w_is_extension_enabled) and
+    /// requires to have exactly 1yN attached deposit.
+    /// // TODO: check EXACTLY 1yN, not >=1yN
+    ///
+    /// If signature is already in specified state, the contract MUST panic.
+    /// // TODO: is panicking necessary here?
     fn w_set_signature_mode(&mut self, enable: bool); // TODO: return whether was enabled?
+
+    /// Add given account ID as an extension, i.e. grant it a full permission over this wallet,
+    /// TODO: so that it can call w_proxy and other extensions-gated methods
+    ///
+    /// This method is allowed only for already [enabled extensions](Self::w_is_extension_enabled)
+    /// and requires to have exactly 1yN attached deposit.
+    ///
+    /// If extension is already added, the contract MUST panic.
+    /// // TODO: is panicking necessary here?
+    /// // TODO: return whether an extension was added?
     fn w_add_extension(&mut self, account_id: AccountId); // TODO: return whether was added?
     fn w_remove_extension(&mut self, account_id: AccountId); // TODO: return whether was removed?
 
@@ -523,6 +546,7 @@ macro_rules! wallet {
             contract_state(key = $crate::STATE_KEY),
             contract_metadata(
                 standard(standard = "wallet", version = "1.0.0"),
+                standard(standard = "proxy",  version = "1.0.0"),
                 standard(standard = "nep641", version = "1.0.0"),
                 standard(standard = "nep667", version = "1.0.0"),
                 $($metadata),+
@@ -603,7 +627,20 @@ macro_rules! wallet {
 
         #[$crate::near_sdk::near]
         impl $crate::contract::Proxy for $contract {
-            // TODO: docs
+            /// Dispatch promises on behalf of the this account, making it a predecessor of all outgoing
+            /// calls. On success, returns the **last specified** promise, [detaching]($crate::near_sdk::Promise::detach)
+            /// all preceding ones.
+            ///
+            /// Promises execute independenly and may complete in any order. In particular, the returned
+            /// promise may resolve before any of detached promises.
+            ///
+            /// Implementations SHOULD whitelist allowed callers of this method and require a non-zero
+            /// attched deposit. They MAY impose any additional restrictions, such as allowlists of
+            /// receivers or supported actions.
+            ///
+            /// # Panics
+            ///
+            /// Panics if `promises` is empty.
             #[payable]
             fn w_proxy(&mut self, promises: ::std::vec::Vec<$crate::NearPromise>) -> $crate::near_sdk::Promise {
                 self.0.w_proxy(promises)
